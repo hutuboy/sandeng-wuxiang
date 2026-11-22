@@ -125,17 +125,38 @@
     }).catch(fail);
   }
 
+  /* 以「夜」为唯一键归并：重打同一夜只留最后一次结算。
+     旧实现直接 `nights.slice(0,3)`，重打第一夜后前三条是 [1,1,2] —— 第三夜的成绩根本没上报，
+     而 correct/total 却按重复记录算，两个口径互相对不上。 */
+  function settledNights(session) {
+    var byNight = {}, order = [];
+    ((session && session.nights) || []).forEach(function (n) {
+      if (!n || !n.night) return;
+      if (byNight[n.night] === undefined) order.push(n.night);
+      byNight[n.night] = n;
+    });
+    return order.sort(function (a, b) { return a - b; }).map(function (k) { return byNight[k]; });
+  }
+  /* 上榜门槛：三夜必须都走过（按夜号判，不能按记录条数判 —— 重打会让 2 夜凑够 3 条记录） */
+  function nightsComplete(session) {
+    var done = {};
+    settledNights(session).forEach(function (n) { done[n.night] = 1; });
+    return !!(done[1] && done[2] && done[3]);
+  }
   function payloadFor(session) {
     var s = session || {};
-    var nights = (s.nights || []).slice(0, 3);
-    var last = nights[nights.length - 1] || {};
+    var all = settledNights(s);
+    var nights = all.slice(0, 3);
+    var third = nights[2] || {};
+    var total = 0;
+    all.forEach(function (n) { total += (n.score || 0); });
     return {
       correct: nights.filter(function (n) { return n && n.correct; }).length,
-      total_score: (s.totalScore || 0),
-      lamps_left: last.lampsLeft || 0,
+      total_score: total,
+      lamps_left: third.lampsLeft || 0,
       seed: s.seed || '',
       difficulty: s.difficultyTier || 'basic',
-      chain_count: last.chain || 0,
+      chain_count: third.chain || 0,
       nights: nights
     };
   }
@@ -144,8 +165,8 @@
   }
   function submitScore() {
     var A = g.SANDENG_APP;
-    var nights = (A && A.session && A.session.nights) || [];
-    if (nights.length < 3) {
+    var nights = settledNights(A && A.session);
+    if (!nightsComplete(A && A.session)) {
       out('<p>守满三夜才能上榜；当前只走了 ' + nights.length + ' 夜。</p>');
       return;
     }
@@ -161,11 +182,11 @@
      去重标记写在 session 上并随主流程 save() 落盘，避免刷新页面重复上报。 */
   function autoSubmit(session) {
     var s = session || {};
-    var nights = s.nights || [];
-    if (nights.length < 3) return Promise.resolve(null);
-    var last = nights[nights.length - 1] || {};
-    var sig = [s.seed || '', s.totalScore || 0, nights.length,
-               last.night || 0, last.score || 0, last.correct ? 1 : 0].join('|');
+    if (!nightsComplete(s)) return Promise.resolve(null);
+    var all = settledNights(s);
+    var third = all[2] || {};
+    var sig = [s.seed || '', s.totalScore || 0, all.length,
+               third.night || 0, third.score || 0, third.correct ? 1 : 0].join('|');
     if (s.__sdAutoSubmittedFor === sig) return Promise.resolve(null);
     if (autoInFlight && autoInFlight.sig === sig) return autoInFlight.promise;
     s.__sdAutoSubmittedFor = sig;
@@ -190,7 +211,7 @@
     var snap = snapshot();
     if (!snap) return Promise.resolve(null);
     var n = night || (snap.game && snap.game.night) || 0;
-    var nights = s.nights || [];
+    var nights = settledNights(s);
     var last = nights[nights.length - 1] || {};
     var sig = [s.seed || '', n, s.totalScore || 0, nights.length,
                last.score || 0, last.correct ? 1 : 0].join('|');

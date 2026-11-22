@@ -1,7 +1,7 @@
 {
   "schema": "sandeng.selftest.v1",
   "seeds": 200,
-  "generatedAt": "2026-11-22T12:26:42.810Z",
+  "generatedAt": "2026-11-22T12:55:38.660Z",
   "cases": [
     {
       "name": "T1 AI 导演：案件唯一矛盾 + 行动点充足",
@@ -221,15 +221,24 @@
         "bad": 0,
         "firstBad": null
       }
+    },
+    {
+      "name": "T15 重打同一夜不重复记账、评级不倒挂（会话层以「夜」为键）",
+      "pass": true,
+      "detail": {
+        "checked": 12,
+        "bad": 0,
+        "firstBad": null
+      }
     }
   ],
   "summary": {
-    "total": 14,
-    "passed": 14,
+    "total": 15,
+    "passed": 15,
     "failed": 0,
     "allPass": true
   },
-  "elapsedMs": 680,
+  "elapsedMs": 1064,
   "runtime": "node v22.22.2",
   "defectDemo": {
     "schema": "sandeng.defect.v1",

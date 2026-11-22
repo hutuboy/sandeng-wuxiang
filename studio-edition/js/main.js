@@ -78,7 +78,7 @@
   }
   /* 每一夜的开场都是：开夜卡交代题面（夜名 / 三客 / 物证真值 / 破绽）→ 关掉直接进问询。
      第①幕「点灯」不再单独开窗，幕条上仍保留这一步（那一幕就是这张卡）。 */
-  function startNight(night, fresh) {
+  function startNight(night, fresh, replay) {
     App.session.night = night;
     var D = SD.Difficulty;
     App.game = Game.create(App.session.seed, night, {
@@ -96,7 +96,7 @@
     UI.audio.startAmbient();
     UI.audio.setMood(App.game);       // P3：开夜即按初始状态定环境音
     save();
-    if (!fresh) UI.toast('续上第 ' + night + ' 夜');
+    if (!fresh) UI.toast((replay ? '重来第 ' : '续上第 ') + night + ' 夜');
     /* 新用户引导：仅「首次点灯」的第 1 夜全新局触发；其余守卫在 Guide 内 */
     if (fresh && night === 1 && SD.Guide) SD.Guide.maybeAutoStart(App);
     showNightFlaw();
@@ -126,6 +126,9 @@
     }
     if (!s || !s.game) { UI.toast('没有找到存档，先点灯吧'); return; }
     App.session = s.session; App.game = s.game; App.selected = s.selected || App.game.guests[0].id;
+    /* 旧存档修复：v1.8.5 及以前重打同一夜会留下重复记录，读档时就地归并并重算总分，
+       不要求玩家重开一局。只改 session 的派生字段，不动 game。 */
+    if (App.session) SD.Game.syncSession(App.session);
     App.tone = s.tone || 'warm'; App.ended = !!s.ended; App.lastDecision = null;
     /* 五幕位置随存档恢复；已开过口的夜不再停在「点灯」幕 */
     var savedAct = ACT_ORDER.indexOf(s.act) >= 0 ? s.act : 'ask';
@@ -239,8 +242,11 @@
     if (SD.Guide) SD.Guide.forceCleanup();   /* 引导层不得跨屏残留 */
     App.ended = true;
     var r = App.game.result;
-    App.session.totalScore += (r.score || 0);
     App.session.nights.push({ night: App.game.night, ending: r.ending, correct: r.correct, score: r.score, chain: r.chain, lampsLeft: r.lampsLeft, seed: App.game.seed });
+    /* 以「夜」为键去重并重算总分：结算屏点「重来这一夜」再结算一次，同一夜只留最后一条。
+       旧实现在这里 `totalScore += score`，重打一次就重复累加（实测 1060 → 2120）。
+       必须排在云钩子之前 —— 备份与上传都要看归并后的 nights。 */
+    SD.Game.syncSession(App.session);
     /* v1.8.4：每一夜结算即自动备份云档；第三夜另走 autoSubmit 上传成绩。
        两者都是线上增强，本地版没有云模块时自然跳过。 */
     if (g.SANDENG_CLOUD && g.SANDENG_CLOUD.autoBackup) {
@@ -248,7 +254,7 @@
     }
     /* v1.8.2：第三夜结算出现时就上传，不等玩家再点「接着守下一夜」进通关页。
        showFinale() 仍保留同名调用，靠 session 去重标记避免重复上报。 */
-    if (App.game.night >= 3 && App.session.nights.length >= 3 &&
+    if (App.game.night >= 3 && App.session.nights.length === 3 &&
         g.SANDENG_CLOUD && g.SANDENG_CLOUD.autoSubmit) {
       g.SANDENG_CLOUD.autoSubmit(App.session);
     }
@@ -263,10 +269,22 @@
     if (App.game.night >= 3) { showFinale(); return; }
     startNight(App.game.night + 1, false);
   }
+  /* 「重来这一夜」：先把本夜的旧记录撤掉再开夜。
+     不撤的话，重打期间顶部分数还挂着上一把的分（虽然 syncSession 已保证不会再重复累加），
+     撤掉之后 totalScore 恒等于「已定且未重开」的夜之和，语义干净。 */
+  function retryNight() {
+    var n = App.game ? App.game.night : 1;
+    if (App.session && App.session.nights) {
+      App.session.nights = App.session.nights.filter(function (x) { return x.night !== n; });
+      SD.Game.syncSession(App.session);
+    }
+    startNight(n, false, true);
+  }
   function showFinale() {
     if (SD.Guide) SD.Guide.forceCleanup();   /* 引导层不得跨屏残留 */
-    var ns = App.session.nights, correct = ns.filter(function (n) { return n.correct; }).length;
-    var title = correct === 3 ? '守夜人' : correct === 2 ? '掌灯人' : correct === 1 ? '值夜人' : '夜行人';
+    /* 先归并记账再数命中：correct 必须按「夜」数，不能按记录条数数（重打会让同一夜算两次）。 */
+    var ns = SD.Game.syncSession(App.session), correct = App.session.correctCount || 0;
+    var title = SD.Game.rankTitle(correct);
     q('finale-title').textContent = title;
     q('finale-desc').textContent = '三夜过去，你认出了 ' + correct + ' 位无相。' +
       (correct === 3 ? '灯一直没灭，簿上每个名字都对得上。' : '有些灯灭得早，但天总会亮。') +
@@ -283,9 +301,10 @@
     save();
   }
   function shareText() {
-    var ns = App.session.nights, c = ns.filter(function (n) { return n.correct; }).length;
+    SD.Game.syncSession(App.session);
+    var c = App.session.correctCount || 0;
     return '《三更灯 · 无相客栈》｜AI 原生推理游戏\n' +
-      '三夜守灯，认出 ' + c + '/3 位无相，累计 ' + App.session.totalScore + ' 分，评级「' + (c === 3 ? '守夜人' : c === 2 ? '掌灯人' : c === 1 ? '值夜人' : '夜行人') + '」。\n' +
+      '三夜守灯，认出 ' + c + '/3 位无相，累计 ' + App.session.totalScore + ' 分，评级「' + SD.Game.rankTitle(c) + '」。\n' +
       '三位客人由本地 AI 决策引擎驱动：量化状态 + 持久记忆 + 规则校验，会记住你说过的每句话。\n' +
       'seed：' + App.session.seed + '（同一 seed 可复现同一夜）\n' +
       '难度：' + (SD.Difficulty ? SD.Difficulty.label(App.session.difficultyTier) : '初级') + '\n' +
@@ -496,7 +515,7 @@
         case 'btn-act-to-accuse': setAct('accuse'); break;
         case 'btn-act-back-deduce': setAct('deduce'); break;
         case 'btn-next-night': UI.audio.sfx('page'); nextNight(); break;
-        case 'btn-retry-night': UI.audio.sfx('page'); startNight(App.game.night, false); break;
+        case 'btn-retry-night': UI.audio.sfx('page'); retryNight(); break;
         case 'btn-copy-share': UI.audio.sfx('click'); copy(shareText()); break;
         case 'btn-new-run': UI.audio.sfx('lantern'); newRun(randSeed(), 1); break;
         case 'btn-finale-agent': UI.audio.sfx('modal-open'); modalDefect(); break;

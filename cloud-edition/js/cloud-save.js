@@ -145,13 +145,20 @@
     }).catch(fail);
   }
   function submitScore() {
-    var A = g.SANDENG_APP, ns = (A && A.session && A.session.nights) || [];
-    if (ns.length < 3) { out('<p>守满三夜才能上榜；当前只走了 ' + ns.length + ' 夜。</p>'); return; }
-    var id = clientId(), last = ns[ns.length - 1];
+    var A = g.SANDENG_APP;
+    /* 以「夜」为键归并：重打同一夜不重复上报；上榜门槛按夜号判（1/2/3 齐），不按记录条数判。 */
+    var ns = (g.SD && g.SD.Game && g.SD.Game.settledNights)
+      ? g.SD.Game.settledNights(A && A.session)
+      : ((A && A.session && A.session.nights) || []).slice();
+    var done = {};
+    ns.forEach(function (n) { done[n.night] = 1; });
+    if (!(done[1] && done[2] && done[3])) { out('<p>守满三夜才能上榜；当前只走了 ' + ns.length + ' 夜。</p>'); return; }
+    var id = clientId(), last = ns[2] || {}, sum = 0;
+    ns.forEach(function (n) { sum += (n.score || 0); });
     var payload = {
       client_id: id, display_name: displayName(id),
       correct: ns.filter(function (n) { return n.correct; }).length,
-      total_score: A.session.totalScore || 0,
+      total_score: sum,
       lamps_left: last.lampsLeft || 0,
       seed: A.session.seed || '',
       difficulty: A.session.difficultyTier || 'basic',

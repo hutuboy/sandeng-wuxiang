@@ -793,9 +793,18 @@
     }
 
     var gap;
-    if (!rv.reachable) {
+    /* 可达性有三个维度：格数够、信任够，两者抢同一种稀缺资源（灯）。
+       旧口径只说「数学上不可达」，把高级档的真实瓶颈（信任）藏在后面；
+       v1.8.6 起分开讲，玩家才知道差的是哪一样。 */
+    var cellsOk = (rv.cellsOk !== undefined) ? rv.cellsOk : rv.reachable;
+    var trustOk = (rv.trustOk !== undefined) ? rv.trustOk : true;
+    if (!cellsOk) {
       gap = '本档「' + esc(rv.bestEnding) + '」需 ' + rv.need + ' 条证据，但本档只有 ' + rv.lampsAll +
-        ' 盏灯（最多问 ' + rv.lampsAll + ' 句）→ 数学上不可达，属高档加压设计';
+        ' 盏灯（对簿一盏最多换在座人数的格数）也凑不够 → 数学上不可达，属高档加压设计';
+    } else if (!trustOk) {
+      gap = '格数够，但信任不够：凑 ' + rv.need + ' 条证据至少要烧 ' + rv.minLampsForChain +
+        ' 盏灯，剩下最多把平均信任拉到 ' + rv.trustBound + '，而「' + esc(rv.bestEnding) +
+        '」要 ' + rv.needTrust + ' → 本档能拿到的最高结局是「破晓」';
     } else if (r.chain >= rv.need) {
       gap = '证据链 ' + r.chain + ' 条 ≥ 门槛 ' + rv.need + ' 条 —— 最高结局条件已达成';
     } else {

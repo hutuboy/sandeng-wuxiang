@@ -74,7 +74,10 @@
       notes.push('同一话题重复提问 → 触发记忆一致性约束');
     }
     // 「添茶·缓一口气」的战术回报：茶刚添过，客人不好意思当场回避（仅维持有限次数）
-    if (game.calmTurns > 0 && f.repeated !== true) {
+    /* 注：features() 里的 repeated 是 0/1 数字（askedBefore > 0 ? 1 : 0），
+       早期写成 `!== true` 与数字永不相等 → 条件恒真，「重复提问仍可闪避」这层制衡一直没生效
+       （v1.8.6 修正）。也别把 repeated 改成布尔：它在 WEIGHT 表里是加权系数。 */
+    if (game.calmTurns > 0 && !f.repeated) {
       mask.EVADE = false;
       notes.push('刚添过茶（剩余 ' + game.calmTurns + ' 次）→ 本轮不闪避');
     }

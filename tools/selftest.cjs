@@ -374,6 +374,68 @@ const PER = Math.min(N, 60);
   report.summary.allPass = report.summary.passed === report.summary.total;
 })();
 
+// ── T15 三夜会话记账：重打同一夜不得重复记账，评级不得倒挂 ──────────────────
+// 结算屏有「重来这一夜」按钮。旧实现在 endNight 里 `totalScore += score` + `nights.push(...)`，
+// 重打一次同一夜就记两条（实测第一夜 1060 分 → 重来再胜 → 2120）；三夜表出现 4 行（第一夜两次）；
+// 评级按「记录条数」数命中，第二夜灯灭仍评「守夜人」；云榜还会把两夜的上报成三夜。
+// 修法是把记账下沉成纯函数：以「夜」为键归并，totalScore / correctCount 每次重算而非累加。
+(function () {
+  const G = SD.Game;
+  let checked = 0, bad = 0, firstBad = null;
+  const check = (cond, detail) => { checked++; if (!cond) { bad++; if (!firstBad) firstBad = detail; } };
+
+  // ① 三条记录（1/1/2）应归并成两条，总分只算一次
+  const s1 = { nights: [
+    { night: 1, correct: true, score: 1060 },
+    { night: 1, correct: true, score: 1060 },
+    { night: 2, correct: false, score: -120 }
+  ], totalScore: 2000 };
+  const n1 = G.syncSession(s1);
+  check(n1.length === 2, { case: 'dedupe', got: n1.length });
+  check(n1.map(n => n.night).join(',') === '1,2', { case: 'night-order', got: n1.map(n => n.night) });
+  check(s1.totalScore === 940, { case: 'total-recalc', got: s1.totalScore, want: 940 });
+  check(s1.correctCount === 1, { case: 'correct-count', got: s1.correctCount, want: 1 });
+
+  // ② 同夜重打以「最后一次」结算为准
+  const s2 = { nights: [{ night: 3, correct: false, score: -120 }, { night: 3, correct: true, score: 700 }] };
+  G.syncSession(s2);
+  check(s2.totalScore === 700, { case: 'last-wins', got: s2.totalScore, want: 700 });
+  check(s2.correctCount === 1, { case: 'last-wins-correct', got: s2.correctCount, want: 1 });
+
+  // ③ 评级不倒挂：correct=4（重打能凑出来）必须仍是最高档，不能掉到「夜行人」
+  check(G.rankTitle(4) === '守夜人', { case: 'rank-4', got: G.rankTitle(4) });
+  check(G.rankTitle(5) === '守夜人', { case: 'rank-5', got: G.rankTitle(5) });
+  check(G.rankTitle(3) === '守夜人' && G.rankTitle(2) === '掌灯人' &&
+        G.rankTitle(1) === '值夜人' && G.rankTitle(0) === '夜行人', { case: 'rank-chain' });
+
+  // ④ 真实一局：同一夜结算两次，session 只能留一条，总分等于该夜得分
+  const g = SD.Game.create('T15', 1, { tierId: 'basic' });
+  SD.Game.dispatch(g, { type: 'ACCUSE', guestId: g.cs.impostorId });
+  const s3 = { nights: [], totalScore: 0 };
+  [0, 1].forEach(() => {
+    s3.nights.push({ night: g.night, correct: g.result.correct, score: g.result.score,
+      chain: g.result.chain, lampsLeft: g.result.lampsLeft });
+    G.syncSession(s3);
+  });
+  check(s3.nights.length === 1, { case: 'real-dedupe', got: s3.nights.length, want: 1 });
+  check(s3.totalScore === g.result.score, { case: 'real-total', got: s3.totalScore, want: g.result.score });
+
+  // ⑤ 评级跟「已完成的夜」走：两夜全胜只能是掌灯人
+  const s4 = { nights: [{ night: 1, correct: true, score: 500 }, { night: 2, correct: true, score: 500 }] };
+  G.syncSession(s4);
+  check(G.rankTitle(s4.correctCount) === '掌灯人', { case: 'rank-2of3', got: G.rankTitle(s4.correctCount) });
+
+  const pass = bad === 0;
+  report.cases.push({
+    name: 'T15 重打同一夜不重复记账、评级不倒挂（会话层以「夜」为键）',
+    pass, detail: { checked, bad, firstBad }
+  });
+  report.summary.total += 1;
+  if (pass) report.summary.passed += 1;
+  report.summary.failed = report.summary.total - report.summary.passed;
+  report.summary.allPass = report.summary.passed === report.summary.total;
+})();
+
 report.generatedAt = new Date().toISOString();
 
 report.elapsedMs = Date.now() - t0;

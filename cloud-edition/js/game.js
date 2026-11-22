@@ -11,6 +11,9 @@
   function create(seed, night, opts) {
     opts = opts || {};
     var cs = Director.generate(seed == null ? 'SANDENG' : String(seed), night || 1, opts.tierId);
+    /* 起始平均信任：决策与判定都不用，只给结算页估算「信任上界」。
+       存进 cs 而不是运行时现算，是因为结算时 guests 的信任早已被问话改过。 */
+    cs.trustBase = C.round(cs.guests.reduce(function (a, q) { return a + q.state.trust; }, 0) / cs.guests.length, 1);
     var game = {
       cs: cs,
       guests: C.deepClone(cs.guests),
@@ -107,6 +110,41 @@
       });
     });
     return n;
+  }
+
+  /* ---------------- 三夜会话记账 ----------------
+   * 旧实现在 main.js 里直接 `session.nights.push(...)` + `session.totalScore += score`，
+   * 结算屏点「重来这一夜」再结算一次，同一夜就被记两遍（实测第一夜 1060 分 → 重来再胜 → 2120）。
+   * 连带三处崩：①三夜表出现 4 行（第一夜两次）；②评级按「记录条数」数命中，第二夜灯灭仍评「守夜人」；
+   * ③云榜把两夜的上报成三夜。这里把记账下沉成纯函数，可被 Node 自检直接验证（T15）。
+   */
+  function settledNights(session) {
+    var byNight = {}, order = [];
+    ((session && session.nights) || []).forEach(function (n) {
+      if (!n || !n.night) return;
+      if (byNight[n.night] === undefined) order.push(n.night);
+      byNight[n.night] = n;            /* 同一夜以最后一次结算为准 */
+    });
+    return order.sort(function (a, b) { return a - b; }).map(function (k) { return byNight[k]; });
+  }
+  /* totalScore / correctCount 都是派生值：每次重算而不是累加，重复记账从结构上不可能发生 */
+  function syncSession(session) {
+    if (!session) return [];
+    var ns = settledNights(session), sum = 0;
+    ns.forEach(function (n) { sum += (n.score || 0); });
+    session.nights = ns;
+    session.totalScore = sum;
+    session.correctCount = ns.filter(function (n) { return !!n.correct; }).length;
+    return ns;
+  }
+  /* 评级：按「已完成的夜」数命中，>=3 一律最高档。
+     旧的三元链 `correct===3 ? … : ===1 ? … : 夜行人` 在 correct=4（重打可造出）时掉到最低档「夜行人」。 */
+  function rankTitle(correct) {
+    var c = correct || 0;
+    if (c >= 3) return '守夜人';
+    if (c === 2) return '掌灯人';
+    if (c === 1) return '值夜人';
+    return '夜行人';
   }
 
   function dispatch(game, action, opts) {
@@ -241,12 +279,25 @@
        旧口径按一灯一格判可达，会把高级档第三夜（3 盏灯 / 需 6 格）误报成「最高结局不可达」，
        但实际上两场对簿（2 盏灯）就能凑够 6 格 —— 展示层不该说死。 */
     var cellPerLamp = Math.max(1, Math.min(3, game.guests.length));
-    var reachable = maxChain >= need && lampsAll * cellPerLamp >= need;
+    var cellsOk = maxChain >= need && lampsAll * cellPerLamp >= need;
+    /* 信任维度（v1.8.6 补上）：只算格数会把高级档判成「可达」，但凑够 6 格至少烧 2 盏灯，
+       剩 1 盏添茶（全场 +8）最多把平均信任推到 起始+8 —— 实测上界 63.3 < 门槛 65。
+       两个门槛抢同一种稀缺资源（灯），所以「可达」必须同时满足格数与信任。 */
+    var minLampsForChain = Math.ceil(need / cellPerLamp);
+    var spare = Math.max(0, lampsAll - minLampsForChain);
+    var trustBase = (game.cs.trustBase != null) ? game.cs.trustBase : 45;
+    var trustBound = C.round(trustBase + 8 * spare, 1);
+    var needTrust = (game.cs.difficulty && game.cs.difficulty.endingBestTrust) || 0;
+    var trustOk = trustBound >= needTrust;
+    var reachable = cellsOk && trustOk;
 
     return {
       missed: missed, contradictions: contra, wastedAsks: wasted,
       lampsUsed: lampsAll - game.lampsLeft, lampsAll: lampsAll,
       need: need, maxChain: maxChain, reachable: reachable,
+      cellsOk: cellsOk, trustOk: trustOk,
+      minLampsForChain: minLampsForChain,
+      trustBase: trustBase, trustBound: trustBound, needTrust: needTrust,
       bestEnding: '灯下留名'
     };
   }
@@ -328,7 +379,8 @@
 
   SD.Game = {
     create: create, dispatch: dispatch, listActions: listActions, accuse: accuse,
-    belief: belief, evidenceChain: evidenceChain, snapshot: snapshot, guest: guest
+    belief: belief, evidenceChain: evidenceChain, snapshot: snapshot, guest: guest,
+    settledNights: settledNights, syncSession: syncSession, rankTitle: rankTitle
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = SD;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
