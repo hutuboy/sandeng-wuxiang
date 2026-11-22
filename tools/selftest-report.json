@@ -1,7 +1,7 @@
 {
   "schema": "sandeng.selftest.v1",
   "seeds": 200,
-  "generatedAt": "2026-11-22T12:55:38.660Z",
+  "generatedAt": "2026-11-22T13:24:24.563Z",
   "cases": [
     {
       "name": "T1 AI 导演：案件唯一矛盾 + 行动点充足",
@@ -230,15 +230,146 @@
         "bad": 0,
         "firstBad": null
       }
+    },
+    {
+      "name": "T16 「灯下留名」门槛落在可达信任区间内（四档 × 三夜）",
+      "pass": true,
+      "detail": {
+        "checked": 21,
+        "bad": 0,
+        "firstBad": null,
+        "rows": [
+          {
+            "tier": "novice",
+            "night": 1,
+            "lamps": 8,
+            "need": 4,
+            "minLampsForChain": 2,
+            "bound": 103.3,
+            "th": 45,
+            "ok": true
+          },
+          {
+            "tier": "novice",
+            "night": 2,
+            "lamps": 7,
+            "need": 4,
+            "minLampsForChain": 2,
+            "bound": 95.3,
+            "th": 45,
+            "ok": true
+          },
+          {
+            "tier": "novice",
+            "night": 3,
+            "lamps": 7,
+            "need": 6,
+            "minLampsForChain": 2,
+            "bound": 95,
+            "th": 45,
+            "ok": true
+          },
+          {
+            "tier": "basic",
+            "night": 1,
+            "lamps": 6,
+            "need": 4,
+            "minLampsForChain": 2,
+            "bound": 88.7,
+            "th": 55,
+            "ok": true
+          },
+          {
+            "tier": "basic",
+            "night": 2,
+            "lamps": 5,
+            "need": 4,
+            "minLampsForChain": 2,
+            "bound": 77.7,
+            "th": 55,
+            "ok": true
+          },
+          {
+            "tier": "basic",
+            "night": 3,
+            "lamps": 5,
+            "need": 6,
+            "minLampsForChain": 2,
+            "bound": 79.3,
+            "th": 55,
+            "ok": true
+          },
+          {
+            "tier": "intermediate",
+            "night": 1,
+            "lamps": 5,
+            "need": 6,
+            "minLampsForChain": 2,
+            "bound": 78.3,
+            "th": 56,
+            "ok": true
+          },
+          {
+            "tier": "intermediate",
+            "night": 2,
+            "lamps": 4,
+            "need": 6,
+            "minLampsForChain": 2,
+            "bound": 70.3,
+            "th": 56,
+            "ok": true
+          },
+          {
+            "tier": "intermediate",
+            "night": 3,
+            "lamps": 4,
+            "need": 6,
+            "minLampsForChain": 2,
+            "bound": 72.3,
+            "th": 56,
+            "ok": true
+          },
+          {
+            "tier": "advanced",
+            "night": 1,
+            "lamps": 4,
+            "need": 6,
+            "minLampsForChain": 2,
+            "bound": 71.3,
+            "th": 58,
+            "ok": true
+          },
+          {
+            "tier": "advanced",
+            "night": 2,
+            "lamps": 3,
+            "need": 6,
+            "minLampsForChain": 2,
+            "bound": 63,
+            "th": 58,
+            "ok": true
+          },
+          {
+            "tier": "advanced",
+            "night": 3,
+            "lamps": 3,
+            "need": 6,
+            "minLampsForChain": 2,
+            "bound": 63.7,
+            "th": 58,
+            "ok": true
+          }
+        ]
+      }
     }
   ],
   "summary": {
-    "total": 15,
-    "passed": 15,
+    "total": 16,
+    "passed": 16,
     "failed": 0,
     "allPass": true
   },
-  "elapsedMs": 1064,
+  "elapsedMs": 791,
   "runtime": "node v22.22.2",
   "defectDemo": {
     "schema": "sandeng.defect.v1",

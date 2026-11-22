@@ -85,6 +85,18 @@
    * 6 项叠加分量跨夜恒定、6 项绝对阈值跨夜恒定；第 13 项 endingBestChain 为派生量不入此表。
    * basic 的 6 项叠加分量全 0 / ×1.00、6 项阈值逐一等于现有字面量 ⇒ D(n,basic) ≡ D₀(n)。
    */
+  /* ⚠️ v1.8.6 重标定（制作人 2026-11-22 拍板）：`endingBestTrust` 与 `fleeSuspicionAt`
+     只改 intermediate / advanced 四项，其余十个字段一个字未动。
+     依据是实测，不是手感：
+       · 「灯下留名」要求 chain ≥ clueCount×2 且 avgTrust ≥ endingBestTrust，两条门槛抢同一种资源（灯）。
+         灯数随档位降（8/6/4/3）而门槛随档位升（45/55/60/65）——方向相反。
+         实测信任上界（起始均值 + 8×可腾出的灯数，已按"对簿每次恰好三格"取最乐观）：
+         intermediate n3 = 71.3、advanced n2/n3 = 63.3；旧值 60/65 把高级档堵死（360/360 不可达）。
+         新值 56/58 各留 3~5 分余量：可达，但要把「添茶」用在刀刃上。
+       · 遁走阈值旧值（55/48）高于实测单局疑心上限（42），「无相被逼走」这层张力在高级档永不发生。
+         下调到 48/40 后，一心逼问 / 连开两场对簿才可能触发 —— 兑现设计案说的"连开两场簿可能逼走无相"。
+     两份契约副本（tools/qa/difficulty-matrix-oracle.cjs 的 T 与 EXPECT_MATRIX）与
+     docs/难度分级-设计案-v1.md §3.2 表已同步，改动必须三处同时进行，否则对拍会红。 */
   var CONTRACT_VALUES = {
     novice: {
       'Δ_lamps': 2,  'Δ_clueCount': 0, 'Δ_evadeBoost': -0.20,
@@ -101,14 +113,14 @@
     intermediate: {
       'Δ_lamps': -1, 'Δ_clueCount': 1, 'Δ_evadeBoost': 0.15,
       'k_temperature': 1.10, 'Δ_rhFrom': -1, 'Δ_fleeFrom': -1,
-      trustMaskBelow: 40, tensionLeaveAt: 65, fleeSuspicionAt: 55,
-      suspicionGainScale: 1.20, chainMinForFullCredit: 3, endingBestTrust: 60
+      trustMaskBelow: 40, tensionLeaveAt: 65, fleeSuspicionAt: 48,
+      suspicionGainScale: 1.20, chainMinForFullCredit: 3, endingBestTrust: 56
     },
     advanced: {
       'Δ_lamps': -2, 'Δ_clueCount': 1, 'Δ_evadeBoost': 0.30,
       'k_temperature': 1.20, 'Δ_rhFrom': -1, 'Δ_fleeFrom': -1,
-      trustMaskBelow: 45, tensionLeaveAt: 60, fleeSuspicionAt: 48,
-      suspicionGainScale: 1.40, chainMinForFullCredit: 3, endingBestTrust: 65
+      trustMaskBelow: 45, tensionLeaveAt: 60, fleeSuspicionAt: 40,
+      suspicionGainScale: 1.40, chainMinForFullCredit: 3, endingBestTrust: 58
     }
   };
 

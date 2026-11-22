@@ -435,7 +435,20 @@
   var openClues = {};
   function cluesHtml(game) {
     var canConfront = game.lampsLeft > 0 && game.phase === 'playing';
-    return game.cs.clues.map(function (c) {
+    /* 「该对簿了」提示（v1.8.6）：纯 ASK 一灯一格，而当「还差的格数 > 余灯」时，
+       靠问话已经补不齐证据链 —— 这在中/高级档是常态（3 盏灯要 6 格），
+       但新手引导只教问话，玩家会卡在"问完了还是凑不够"却不知道为什么。
+       条件自洽：对簿一开，chain 涨上去 gap 就缩小，提示自动消失，不会变成常驻噪音。 */
+    var need = game.cs.clues.length * 2;
+    var gap = need - evidenceChainOf(game);
+    var present = game.guests.filter(function (q) { return !q.flags.left; }).length;
+    var tip = '';
+    if (canConfront && gap > game.lampsLeft && present >= 2) {
+      tip = '<div class="clue-tip">灯还剩 ' + game.lampsLeft + ' 盏，还差 <b>' + gap + '</b> 格才够今夜的证据链 —— ' +
+        '纯问话补不齐了。用物证右侧的「对簿」：一盏灯让' + (present === 3 ? '三人' : '在座两人') +
+        '同时就这件物证开口，最多换 ' + present + ' 格。</div>';
+    }
+    return tip + game.cs.clues.map(function (c) {
       var open = !!openClues[c.id];
       return '<div class="clue' + (open ? ' open' : '') + '" data-action="clue-toggle" data-clue-id="' + esc(c.id) + '"' +
         ' aria-expanded="' + (open ? 'true' : 'false') + '" title="' + esc(c.text) + '">' +
@@ -448,6 +461,18 @@
         '</div>' +
         '<p class="clue-txt">' + esc(c.text) + '</p></div>';
     }).join('');
+  }
+  /* 证据链长度：与 js/game.js evidenceChain() 同一口径（物证话题 × 已开口的客人，去重）。
+     这里不复用 Game.evidenceChain 是为了不让 UI 依赖 game 实例的内部方法签名。 */
+  function evidenceChainOf(game) {
+    var n = 0;
+    (game.cs.clues || []).forEach(function (clue) {
+      var seen = {};
+      (game.statements || []).forEach(function (s) {
+        if (s.topic === clue.topic && !seen[s.guestId]) { seen[s.guestId] = 1; n++; }
+      });
+    });
+    return n;
   }
   function toggleClue(id) {
     if (!id) return false;
@@ -499,11 +524,17 @@
       return '<li><b>' + esc(c.title) + '</b><span>' + esc(C.topic(c.topic).label) +
         ' 应为<em>「' + esc(c.expect) + '」</em></span></li>';
     }).join('');
+    /* 开夜卡顺带交代「今晚灯够不够」（v1.8.6）：纯问话一灯一格，灯数 < 证据链需求时，
+       只靠问话数学上凑不齐 —— 中/高级档每一夜都成立。不教这一步，玩家会以为是自己问错了。 */
+    var need = game.cs.clues.length * 2;
+    var tight = need > game.cs.lamps;
     return '<div class="nf-night">第 ' + ['一', '二', '三'][game.night - 1] + ' 夜 · 三客投宿</div>' +
       '<div class="nf-rule">今夜「无相」的破绽：<b>' + esc(flaw.label) + '</b></div>' +
       ((game.cs.drift && dm) ? '<p class="nf-drift">第三夜还多一条行为破绽：' + esc(dm.lead) + '</p>' : '') +
       '<div class="nf-sec"><h5>三 客</h5><ul class="nf-guests">' + guests + '</ul></div>' +
       '<div class="nf-sec"><h5>柜 上 物 证</h5><ul class="nf-clues">' + clues + '</ul></div>' +
+      (tight ? '<p class="nf-tip">今夜只有 <b>' + game.cs.lamps + '</b> 盏灯，纯问话最多 ' + game.cs.lamps +
+        ' 格；要凑够 <b>' + need + '</b> 格证据链，得靠物证右侧的「<b>对簿</b>」——一件物证一盏灯，三人同时开口。</p>' : '') +
       '<p class="lg-dim nf-foot">问一句灭一盏；问完了点「AI推演」，把表摊开再筛。</p>';
   }
 

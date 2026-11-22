@@ -967,7 +967,7 @@ function runRegression() {
      这是**项数**重标定，不是判据放宽：仍要求 allPass===true 且 passed===total。 */
   // T1–T15：新增 T11（文案字面=判定）、T12（改口不洗白）、T13（送礼不泄答案）、T14（自动结算不指错）、
   //          T15（重打同一夜不重复记账 / 评级不倒挂）
-  const EXPECT_SELFTEST_TOTAL = 15;
+  const EXPECT_SELFTEST_TOTAL = 16;
   try {
     const st = selfReport;
     if (!st) throw new Error('本次自检未产出报告');

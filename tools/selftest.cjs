@@ -436,6 +436,60 @@ const PER = Math.min(N, 60);
   report.summary.allPass = report.summary.passed === report.summary.total;
 })();
 
+// ── T16 「灯下留名」门槛必须落在本档真实可达的信任区间内 ──────────────────────
+// v1.8.6 的教训：两条门槛（chain ≥ clueCount×2、avgTrust ≥ endingBestTrust）抢同一种资源（灯），
+// 而灯数随档位降、门槛随档位升 —— 方向相反，于是高级档 360/360 拿不到最高结局，代码却「看起来没问题」。
+// 这里把「可达」写成可复算的下界：起始平均信任的最大观测值 + 8 × 能腾出来的灯数（每盏添茶全场 +8，
+// 已是单灯最大增益）≥ 门槛。对簿一灯最多换在座人数的格数，所以凑够 chain 至少要 ceil(need/3) 盏灯。
+// 同时断言门槛随档位单调不降，防止手抖把 58 写成 85。
+(function () {
+  const G = SD.Game, D = SD.Difficulty;
+  let checked = 0, bad = 0, firstBad = null;
+  const rows = [];
+  const SEEDS = 24;
+  for (const tier of D.IDS) {
+    for (let night = 1; night <= 3; night++) {
+      // 起始平均信任的最大观测值（同一档同一夜跑 24 个种子取最大）
+      let startMax = 0;
+      for (let i = 0; i < SEEDS; i++) {
+        const g = SD.Game.create('T16' + i, night, { tierId: tier });
+        const avg = g.guests.reduce((a, q) => a + q.state.trust, 0) / g.guests.length;
+        if (avg > startMax) startMax = avg;
+      }
+      const p0 = SD.Game.create('T16', night, { tierId: tier });
+      const need = p0.cs.clues.length * 2;
+      const lamps = p0.cs.lamps;
+      const cellsPerLamp = Math.max(1, Math.min(3, p0.guests.length));
+      const minLampsForChain = Math.ceil(need / cellsPerLamp);
+      const spare = Math.max(0, lamps - minLampsForChain);
+      const bound = startMax + 8 * spare;
+      const th = D.apply(tier, { night }).endingBestTrust;
+      checked++;
+      const ok = bound >= th;
+      rows.push({ tier, night, lamps, need, minLampsForChain, bound: +bound.toFixed(1), th, ok });
+      if (!ok) { bad++; if (!firstBad) firstBad = rows[rows.length - 1]; }
+    }
+  }
+  // 门槛随档位单调不降（同夜比较）
+  for (let night = 1; night <= 3; night++) {
+    for (let i = 1; i < D.IDS.length; i++) {
+      const lo = D.apply(D.IDS[i - 1], { night }).endingBestTrust;
+      const hi = D.apply(D.IDS[i], { night }).endingBestTrust;
+      checked++;
+      if (hi < lo) { bad++; if (!firstBad) firstBad = { case: 'monotone', night, prev: lo, next: hi }; }
+    }
+  }
+  const pass = bad === 0;
+  report.cases.push({
+    name: 'T16 「灯下留名」门槛落在可达信任区间内（四档 × 三夜）',
+    pass, detail: { checked, bad, firstBad, rows }
+  });
+  report.summary.total += 1;
+  if (pass) report.summary.passed += 1;
+  report.summary.failed = report.summary.total - report.summary.passed;
+  report.summary.allPass = report.summary.passed === report.summary.total;
+})();
+
 report.generatedAt = new Date().toISOString();
 
 report.elapsedMs = Date.now() - t0;

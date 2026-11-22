@@ -350,8 +350,14 @@
     if (game.phase === 'ended') return;
     if (reason === 'flee') {
       game.phase = 'ended'; game.ending = '空盏';
+      /* v1.8.6：得分 60 → 0。旧值让「把无相逼走」(+60) 反而比「认真推理但指错」(−120) 多 180 分，
+         阈值下调到 40/48 让遁走真的会发生之后，这条路会变成「乱逼问也能拿正分」的刷分口。
+         语义上「没冤枉人、也没抓到人」就是无功无过，0 分最干净。
+         另外 lampsLeft / avgTrust 旧版写死 0，与结算页「灯油还剩半盏」自相矛盾，改用实际值。 */
+      var avg = game.guests.reduce(function (a, x) { return a + x.state.trust; }, 0) / game.guests.length;
       game.result = { correct: false, accused: null, impostor: game.guests.filter(function (x) { return x.id === game.cs.impostorId; })[0].name,
-        chain: evidenceChain(game), lampsLeft: 0, avgTrust: 0, score: 60, belief: belief(game), ending: '空盏', reason: 'flee', reveal: [] };
+        chain: evidenceChain(game), lampsLeft: game.lampsLeft, avgTrust: C.round(avg, 1), score: 0,
+        belief: belief(game), ending: '空盏', reason: 'flee', reveal: [] };
       pushLog(game, 'system', '座位空了，灯油还剩半盏。你没能留住他。结局：空盏');
       return;
     }

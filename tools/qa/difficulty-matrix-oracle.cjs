@@ -19,7 +19,12 @@
    H3 升级：新增 §5.2 取2 舍入边界已知答案样本 + compareWithRuntime() 运行时对拍接口。 */
 const CONTRACT = require('./difficulty-contract.cjs');
 
-/* ---------------- 写死契约常量（唯一来源：设计案 §3.1/§3.2/§1.1/§1.3/§5.3） ---------------- */
+/* ---------------- 写死契约常量（唯一来源：设计案 §3.1/§3.2/§1.1/§1.3/§5.3） ----------------
+   ⚠️ v1.8.6 重标定（制作人 2026-11-22 拍板）：intermediate / advanced 的
+   `fleeSuspicionAt`（55/48 → 48/40）与 `endingBestTrust`（60/65 → 56/58）按实测重新标定，
+   设计案 §3.2 表与 js/difficulty.js 的 CONTRACT_VALUES 已同步。
+   其余 10 个字段与全部 12 组派生终值公式一字未改。 */
+
 const TIER_IDS = CONTRACT.TIER_IDS;
 const DEFAULT_TIER = CONTRACT.DEFAULT_TIER;
 const D0 = {                                                         // §1.1 夜数曲线（读码所得基线）
@@ -33,9 +38,9 @@ const T = {                                                          // §3.2 13
   basic:        { dLamps: 0,  dClue: 0, dEvade: 0,     kTemp: 1.00, dRhFrom: 0,  dFleeFrom: 0,
                   trustMaskBelow: 35, tensionLeaveAt: 70, fleeSuspicionAt: 60, suspicionGainScale: 1.00, chainMinForFullCredit: 2, endingBestTrust: 55 },
   intermediate: { dLamps: -1, dClue: 1, dEvade: 0.15,  kTemp: 1.10, dRhFrom: -1, dFleeFrom: -1,
-                  trustMaskBelow: 40, tensionLeaveAt: 65, fleeSuspicionAt: 55, suspicionGainScale: 1.20, chainMinForFullCredit: 3, endingBestTrust: 60 },
+                  trustMaskBelow: 40, tensionLeaveAt: 65, fleeSuspicionAt: 48, suspicionGainScale: 1.20, chainMinForFullCredit: 3, endingBestTrust: 56 },
   advanced:     { dLamps: -2, dClue: 1, dEvade: 0.30,  kTemp: 1.20, dRhFrom: -1, dFleeFrom: -1,
-                  trustMaskBelow: 45, tensionLeaveAt: 60, fleeSuspicionAt: 48, suspicionGainScale: 1.40, chainMinForFullCredit: 3, endingBestTrust: 65 }
+                  trustMaskBelow: 45, tensionLeaveAt: 60, fleeSuspicionAt: 40, suspicionGainScale: 1.40, chainMinForFullCredit: 3, endingBestTrust: 58 }
 };
 const RANGE = {                                                      // §1.3 合法区间
   lamps: [3, 9], clueCount: [1, 3], evadeBoost: [-1.00, 1.00], temperature: [0.40, 1.60],
@@ -51,12 +56,12 @@ const EXPECT_MATRIX = {
   'basic|1':         { lamps: 6, clueCount: 2, evadeBoost: -0.60, temperature: 0.75, rhFrom: 2, fleeFrom: 3, trustMaskBelow: 35, tensionLeaveAt: 70, fleeSuspicionAt: 60, suspicionGainScale: 1.00, chainMinForFullCredit: 2, endingBestTrust: 55 },
   'basic|2':         { lamps: 5, clueCount: 2, evadeBoost: 0.00,  temperature: 0.95, rhFrom: 2, fleeFrom: 3, trustMaskBelow: 35, tensionLeaveAt: 70, fleeSuspicionAt: 60, suspicionGainScale: 1.00, chainMinForFullCredit: 2, endingBestTrust: 55 },
   'basic|3':         { lamps: 5, clueCount: 3, evadeBoost: 0.55,  temperature: 1.15, rhFrom: 2, fleeFrom: 3, trustMaskBelow: 35, tensionLeaveAt: 70, fleeSuspicionAt: 60, suspicionGainScale: 1.00, chainMinForFullCredit: 2, endingBestTrust: 55 },
-  'intermediate|1':  { lamps: 5, clueCount: 3, evadeBoost: -0.45, temperature: 0.83, rhFrom: 1, fleeFrom: 2, trustMaskBelow: 40, tensionLeaveAt: 65, fleeSuspicionAt: 55, suspicionGainScale: 1.20, chainMinForFullCredit: 3, endingBestTrust: 60 },
-  'intermediate|2':  { lamps: 4, clueCount: 3, evadeBoost: 0.15,  temperature: 1.05, rhFrom: 1, fleeFrom: 2, trustMaskBelow: 40, tensionLeaveAt: 65, fleeSuspicionAt: 55, suspicionGainScale: 1.20, chainMinForFullCredit: 3, endingBestTrust: 60 },
-  'intermediate|3':  { lamps: 4, clueCount: 3, evadeBoost: 0.70,  temperature: 1.26, rhFrom: 1, fleeFrom: 2, trustMaskBelow: 40, tensionLeaveAt: 65, fleeSuspicionAt: 55, suspicionGainScale: 1.20, chainMinForFullCredit: 3, endingBestTrust: 60 },
-  'advanced|1':      { lamps: 4, clueCount: 3, evadeBoost: -0.30, temperature: 0.90, rhFrom: 1, fleeFrom: 2, trustMaskBelow: 45, tensionLeaveAt: 60, fleeSuspicionAt: 48, suspicionGainScale: 1.40, chainMinForFullCredit: 3, endingBestTrust: 65 },
-  'advanced|2':      { lamps: 3, clueCount: 3, evadeBoost: 0.30,  temperature: 1.14, rhFrom: 1, fleeFrom: 2, trustMaskBelow: 45, tensionLeaveAt: 60, fleeSuspicionAt: 48, suspicionGainScale: 1.40, chainMinForFullCredit: 3, endingBestTrust: 65 },
-  'advanced|3':      { lamps: 3, clueCount: 3, evadeBoost: 0.85,  temperature: 1.38, rhFrom: 1, fleeFrom: 2, trustMaskBelow: 45, tensionLeaveAt: 60, fleeSuspicionAt: 48, suspicionGainScale: 1.40, chainMinForFullCredit: 3, endingBestTrust: 65 }
+  'intermediate|1':  { lamps: 5, clueCount: 3, evadeBoost: -0.45, temperature: 0.83, rhFrom: 1, fleeFrom: 2, trustMaskBelow: 40, tensionLeaveAt: 65, fleeSuspicionAt: 48, suspicionGainScale: 1.20, chainMinForFullCredit: 3, endingBestTrust: 56 },
+  'intermediate|2':  { lamps: 4, clueCount: 3, evadeBoost: 0.15,  temperature: 1.05, rhFrom: 1, fleeFrom: 2, trustMaskBelow: 40, tensionLeaveAt: 65, fleeSuspicionAt: 48, suspicionGainScale: 1.20, chainMinForFullCredit: 3, endingBestTrust: 56 },
+  'intermediate|3':  { lamps: 4, clueCount: 3, evadeBoost: 0.70,  temperature: 1.26, rhFrom: 1, fleeFrom: 2, trustMaskBelow: 40, tensionLeaveAt: 65, fleeSuspicionAt: 48, suspicionGainScale: 1.20, chainMinForFullCredit: 3, endingBestTrust: 56 },
+  'advanced|1':      { lamps: 4, clueCount: 3, evadeBoost: -0.30, temperature: 0.90, rhFrom: 1, fleeFrom: 2, trustMaskBelow: 45, tensionLeaveAt: 60, fleeSuspicionAt: 40, suspicionGainScale: 1.40, chainMinForFullCredit: 3, endingBestTrust: 58 },
+  'advanced|2':      { lamps: 3, clueCount: 3, evadeBoost: 0.30,  temperature: 1.14, rhFrom: 1, fleeFrom: 2, trustMaskBelow: 45, tensionLeaveAt: 60, fleeSuspicionAt: 40, suspicionGainScale: 1.40, chainMinForFullCredit: 3, endingBestTrust: 58 },
+  'advanced|3':      { lamps: 3, clueCount: 3, evadeBoost: 0.85,  temperature: 1.38, rhFrom: 1, fleeFrom: 2, trustMaskBelow: 45, tensionLeaveAt: 60, fleeSuspicionAt: 40, suspicionGainScale: 1.40, chainMinForFullCredit: 3, endingBestTrust: 58 }
 };
 
 /* ---------------- §5.2 公式的独立实现（不引用任何运行时代码） ----------------
