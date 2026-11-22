@@ -410,9 +410,14 @@
   function accuseStageHtml(game) {
     var b = Game.belief(game);
     return game.guests.map(function (q) {
-      return '<button class="accuse-card' + (q.flags.left ? ' left' : '') + '" data-action="accuse" data-accuse-guest="' + q.id + '"' + (q.flags.left ? ' disabled' : '') + '>' +
+      /* 已离店的客人以前渲染成 disabled —— 但 Game.listActions() 一直把 ACCUSE 列给所有人
+         （含离店者），于是「无相自己遁走」这一局里唯一的正确选项在 API 上合法、在界面上点不动，
+         玩家实际被判成必输。这里改为可点，只在视觉与文案上标注（v1.8.6 第三轮）。 */
+      var left = !!q.flags.left;
+      return '<button class="accuse-card' + (left ? ' left' : '') + '" data-action="accuse" data-accuse-guest="' + q.id + '"' +
+        (left ? ' title="这位已经离店——灯照样点得动，只是人不在堂上"' : '') + '>' +
         '<div class="ac-p">' + portrait(q.portraitSeed) + '</div>' +
-        '<b>' + esc(q.name) + '</b><span>' + esc(q.role) + '</span>' +
+        '<b>' + esc(q.name) + '</b><span>' + esc(q.role) + (left ? ' · 已离店' : '') + '</span>' +
         '<em>嫌疑度 ' + (b[q.id] * 100).toFixed(0) + '%</em>' +
         '</button>';
     }).join('') +
@@ -462,17 +467,11 @@
         '<p class="clue-txt">' + esc(c.text) + '</p></div>';
     }).join('');
   }
-  /* 证据链长度：与 js/game.js evidenceChain() 同一口径（物证话题 × 已开口的客人，去重）。
-     这里不复用 Game.evidenceChain 是为了不让 UI 依赖 game 实例的内部方法签名。 */
+  /* 证据链长度：直接调用 js/game.js 的唯一实现（Game 已在模块顶部绑定 SD.Game）。
+     这里曾经有一份复制实现（v1.8.6 早期为了"不让 UI 依赖 game 实例方法"），
+     但它是第二份事实：一旦「对簿还差几格」的提示与结算页 review 口径漂移，玩家会看到两个数字。 */
   function evidenceChainOf(game) {
-    var n = 0;
-    (game.cs.clues || []).forEach(function (clue) {
-      var seen = {};
-      (game.statements || []).forEach(function (s) {
-        if (s.topic === clue.topic && !seen[s.guestId]) { seen[s.guestId] = 1; n++; }
-      });
-    });
-    return n;
+    return Game.evidenceChain(game);
   }
   function toggleClue(id) {
     if (!id) return false;

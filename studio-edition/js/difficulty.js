@@ -16,7 +16,7 @@
  *      唯一录入处只有 CONTRACT_VALUES（12 项跨夜恒定契约值）与 BASE_NIGHTS（D₀(n)）。
  *   ② §4 裁决 D「PARAM_KEYS 换成裁决 C 字段名」：PARAM_KEYS 定为裁决 C 的 13 个
  *      运行期字段名（7 保留 + 6 新增）；配置层的 12 项契约参数键另立 CONTRACT_KEYS。
- *      第 13 项 endingBestChain 为派生量（= clueCount × 3），按设计案「不设独立数值」
+ *      第 13 项 endingBestChain 为派生量（= clueCount × 2），按设计案「不设独立数值」
  *      不进配置、不进 cs.difficulty，由 game.js 现算，列入 DERIVED_KEYS 仅作声明。
  *
  * 接线状态（v1.2.0 已完成，裁决单 §5 裁决 E）：index.html 在 core.js 之后、director.js 之前引入；
@@ -67,7 +67,16 @@
     'trustMaskBelow', 'tensionLeaveAt', 'fleeSuspicionAt', 'suspicionGainScale',
     'chainMinForFullCredit', 'endingBestTrust'
   ];
-  // 派生量：不进配置、不进 cs.difficulty，由 game.js 以 clueCount * 3 现算
+  /* 结构性 7 键 vs 阈值 6 键：读旧存档时只有阈值可以就地校正。
+     lamps / clueCount 已经烘进这一夜的残卷生成结果（clueCount 直接决定 cs.clues 长度），
+     evadeBoost / temperature 已经烘进 NPC 决策与台词，redHerring / allowFlee 决定这一夜
+     有没有埋干扰件、允不允许遁走 —— 中途改写会让存档自相矛盾（残卷 2 条而 clueCount 记 3）。
+     6 项阈值是纯判定门槛，不承载任何已生成内容，因此可以、也应该跟着版本走。 */
+  var THRESHOLD_KEYS = [
+    'trustMaskBelow', 'tensionLeaveAt', 'fleeSuspicionAt', 'suspicionGainScale',
+    'chainMinForFullCredit', 'endingBestTrust'
+  ];
+  // 派生量：不进配置、不进 cs.difficulty，由 game.js 以 clueCount * 2 现算
   var DERIVED_KEYS = ['endingBestChain'];
 
   /* ---------------- 3. D₀(n) 现状三夜基线（设计案 §1.1，读码所得） ---------------- */
@@ -228,7 +237,7 @@
 
   // apply(id, state) -> cs.difficulty 快照，生成该对象的唯一入口
   //   返回普通对象（不冻结，便于 JSON.stringify 进存档），带 configId；不改入参 state。
-  //   endingBestChain 不进此对象：按裁决 C 由 game.js 以 clueCount * 3 现算。
+  //   endingBestChain 不进此对象：按裁决 C 由 game.js 以 clueCount * 2 现算。
   function apply(id, state) {
     var tierId = normalize(id);
     var n = state && typeof state === 'object' && state.night !== undefined
@@ -238,6 +247,24 @@
     Object.keys(p).forEach(function (k) { snapshot[k] = p[k]; });
     snapshot.configId = SCHEMA_VERSION;
     return snapshot;
+  }
+
+  /* refreshThresholds(csDifficulty, tierId, night) -> 被改动的键名数组
+   *
+   * 为什么需要它（v1.8.6 第三轮）：契约值重标定后，老存档里 cs.difficulty 仍是旧值，
+   * continueRun 早期只「补空洞」（undefined 才填），已有值一律不动 ⇒ 老玩家继续用旧规则，
+   * 同一版本出现两套判定（实测读档后 endingBestTrust 仍是 65 / fleeSuspicionAt 仍是 48）。
+   * 这里在读档时把 6 项阈值整体校正到当前契约，只用 THRESHOLD_KEYS，不动结构性 7 键。
+   * 纯函数：直接改传入的 cs.difficulty（它本来就是存档里的可变副本），并把改动键名返给调用方提示。
+   */
+  function refreshThresholds(csDifficulty, tierId, night) {
+    var changed = [];
+    if (!csDifficulty || typeof csDifficulty !== 'object') return changed;
+    var full = apply(tierId, { night: night });
+    THRESHOLD_KEYS.forEach(function (k) {
+      if (csDifficulty[k] !== full[k]) { csDifficulty[k] = full[k]; changed.push(k); }
+    });
+    return changed;
   }
 
   // validateConfig() -> 冻结的自检结果；终版 filled 与 structureOk 均须为 true
@@ -283,6 +310,7 @@
     LABELS: LABELS,
     CONTRACT_KEYS: CONTRACT_KEYS,
     PARAM_KEYS: PARAM_KEYS,
+    THRESHOLD_KEYS: THRESHOLD_KEYS,
     DERIVED_KEYS: DERIVED_KEYS,
     BASE_NIGHTS: BASE_NIGHTS,
     CONFIG: CONFIG,
@@ -293,6 +321,7 @@
     derive: derive,
     paramsFor: paramsFor,
     apply: apply,
+    refreshThresholds: refreshThresholds,
     validateConfig: validateConfig
   };
 

@@ -285,17 +285,22 @@
        两个门槛抢同一种稀缺资源（灯），所以「可达」必须同时满足格数与信任。 */
     var minLampsForChain = Math.ceil(need / cellPerLamp);
     var spare = Math.max(0, lampsAll - minLampsForChain);
-    var trustBase = (game.cs.trustBase != null) ? game.cs.trustBase : 45;
-    var trustBound = C.round(trustBase + 8 * spare, 1);
+    /* 起始信任基线只在 create() 记一次（cs.trustBase）。v1.8.6 之前的存档没有这个字段，
+       以前回落到写死的 45 —— 高档实际基线 52~56，于是老存档读进来会凭空报「信任不够、不可达」。
+       老存档也猜不出真实基线（信任只会往下掉，用当前均值只会更悲观），所以宁可不评这一维：
+       误报"可达"最多让人试一把，误报"不可达"是直接告诉玩家别费力气。 */
+    var trustBase = (game.cs.trustBase != null) ? game.cs.trustBase : null;
+    var trustBound = (trustBase == null) ? null : C.round(trustBase + 8 * spare, 1);
     var needTrust = (game.cs.difficulty && game.cs.difficulty.endingBestTrust) || 0;
-    var trustOk = trustBound >= needTrust;
+    var trustKnown = trustBase != null;
+    var trustOk = trustKnown ? (trustBound >= needTrust) : true;
     var reachable = cellsOk && trustOk;
 
     return {
       missed: missed, contradictions: contra, wastedAsks: wasted,
       lampsUsed: lampsAll - game.lampsLeft, lampsAll: lampsAll,
       need: need, maxChain: maxChain, reachable: reachable,
-      cellsOk: cellsOk, trustOk: trustOk,
+      cellsOk: cellsOk, trustOk: trustOk, trustKnown: trustKnown,
       minLampsForChain: minLampsForChain,
       trustBase: trustBase, trustBound: trustBound, needTrust: needTrust,
       bestEnding: '灯下留名'

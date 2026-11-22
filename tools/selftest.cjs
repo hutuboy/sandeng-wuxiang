@@ -490,6 +490,110 @@ const PER = Math.min(N, 60);
   report.summary.allPass = report.summary.passed === report.summary.total;
 })();
 
+// ── T17 读档不得沿用旧契约：只校正 6 项阈值，不动已经烘进残卷的 6 个结构性字段 ──────
+// v1.8.6 的教训：契约值重标定（endingBestTrust 65→58 等）后，continueRun 只「补空洞」，
+// 已有值一律不动 ⇒ 老存档继续跑旧规则，同一版本出现两套判定，而且测不出来（两边都"能玩"）。
+// 这里把「读档必须收敛到当前契约」写成不变量：refreshThresholds 幂等、只碰阈值、不改结构键。
+(function () {
+  const D = SD.Difficulty, G = SD.Game;
+  let checked = 0, bad = 0, firstBad = null;
+  const fail = (info) => { bad++; if (!firstBad) firstBad = info; };
+
+  // 旧契约值（v1.8.6 之前的 6 项阈值，故意写坏）
+  const STALE = {
+    trustMaskBelow: 40, tensionLeaveAt: 65, fleeSuspicionAt: 55,
+    suspicionGainScale: 1.00, chainMinForFullCredit: 3, endingBestTrust: 65
+  };
+
+  for (const tier of D.IDS) {
+    for (let night = 1; night <= 3; night++) {
+      const full = D.apply(tier, { night });
+
+      // ① 旧值 + 与当前契约不同的结构键，模拟一份跨版本存档
+      const cs = Object.assign({}, STALE, {
+        night: night, tier: tier, configId: D.SCHEMA_VERSION,
+        lamps: 99, clueCount: 99, evadeBoost: -9, temperature: 9, redHerring: false, allowFlee: false
+      });
+      const structSnapshot = { lamps: 99, clueCount: 99, evadeBoost: -9, temperature: 9, redHerring: false, allowFlee: false };
+      const changed = D.refreshThresholds(cs, tier, night);
+
+      // ① 6 项阈值全部收敛到当前契约
+      for (const k of D.THRESHOLD_KEYS) {
+        checked++;
+        if (cs[k] !== full[k]) fail({ case: 'threshold', tier, night, k, got: cs[k], want: full[k] });
+      }
+      // ② 结构性 6 键一个都不许动（残卷长度、NPC 状态已经按它们生成）
+      for (const k of Object.keys(structSnapshot)) {
+        checked++;
+        if (cs[k] !== structSnapshot[k]) fail({ case: 'structural-touched', tier, night, k, got: cs[k], want: structSnapshot[k] });
+      }
+      // ③ night / tier / configId 保留（readback 只认这三个身份字段）
+      checked++;
+      if (cs.night !== night || cs.tier !== tier || cs.configId !== D.SCHEMA_VERSION) {
+        fail({ case: 'identity', tier, night, got: [cs.night, cs.tier, cs.configId] });
+      }
+      // ④ 改动键名只能落在阈值集合内
+      checked++;
+      if (changed.some(k => D.THRESHOLD_KEYS.indexOf(k) < 0)) fail({ case: 'changed-outside', tier, night, changed });
+      // ⑤ 幂等：第二次校正必须报 0 项改动（否则每次读档都弹提示）
+      checked++;
+      if (D.refreshThresholds(cs, tier, night).length !== 0) fail({ case: 'not-idempotent', tier, night });
+    }
+  }
+
+  // ⑥ 字段集本身：6 项阈值是 13 项运行期字段里除 7 项结构键之外的补集
+  const structural = D.PARAM_KEYS.filter(k => D.THRESHOLD_KEYS.indexOf(k) < 0);
+  checked++;
+  if (D.PARAM_KEYS.length !== 13) fail({ case: 'param-keys-len', got: D.PARAM_KEYS.length });
+  checked++;
+  if (structural.length !== 7) fail({ case: 'structural-len', got: structural, keys: structural });
+  checked++;
+  if (D.THRESHOLD_KEYS.some(k => D.PARAM_KEYS.indexOf(k) < 0)) fail({ case: 'threshold-not-in-param', keys: D.THRESHOLD_KEYS });
+
+  // ⑦ 脏入参不抛错（读档时 cs.difficulty 可能整个缺失）
+  checked++;
+  if (D.refreshThresholds(null, 'basic', 1).length !== 0) fail({ case: 'null-input' });
+  checked++;
+  if (D.refreshThresholds(undefined, 'basic', 1).length !== 0) fail({ case: 'undefined-input' });
+
+  // ⑧ 联动：结算页 review 的 needTrust 读的就是 cs.difficulty.endingBestTrust，
+  //    所以校正前后必须跟着变 —— 这条防的是「阈值改了但判定链没接上」。
+  const before = G.create('T17', 1, { tierId: 'basic' });
+  before.cs.difficulty.endingBestTrust = 99;
+  const rvBefore = G.accuse(before, before.guests[0].id).result.review;
+  checked++;
+  if (rvBefore.needTrust !== 99) fail({ case: 'review-reads-stale', got: rvBefore.needTrust });
+  const after = G.create('T17', 1, { tierId: 'basic' });
+  after.cs.difficulty.endingBestTrust = 99;
+  D.refreshThresholds(after.cs.difficulty, 'basic', 1);
+  const rvAfter = G.accuse(after, after.guests[0].id).result.review;
+  const wantTrust = D.apply('basic', { night: 1 }).endingBestTrust;
+  checked++;
+  if (rvAfter.needTrust !== wantTrust) fail({ case: 'review-not-refreshed', got: rvAfter.needTrust, want: wantTrust });
+
+  // ⑨ 老存档没有 cs.trustBase：不得拿写死的 45 去判「信任不够」（高档真实基线 52~56，
+  //    那会凭空报「最高结局不可达」）。这条维度应当整体跳过，而不是给个更悲观的值。
+  const legacy = G.create('T17L', 1, { tierId: 'advanced' });
+  delete legacy.cs.trustBase;
+  const rvLegacy = G.accuse(legacy, legacy.guests[0].id).result.review;
+  checked++;
+  if (rvLegacy.trustKnown !== false) fail({ case: 'legacy-trust-known', got: rvLegacy.trustKnown });
+  checked++;
+  if (rvLegacy.trustOk !== true) fail({ case: 'legacy-trust-ok-should-skip', got: rvLegacy.trustOk });
+  checked++;
+  if (rvLegacy.trustBound !== null) fail({ case: 'legacy-trust-bound', got: rvLegacy.trustBound });
+
+  const pass = bad === 0;
+  report.cases.push({
+    name: 'T17 读档把阈值校正到当前契约、且只碰阈值（跨版本存档不跑旧规则）',
+    pass, detail: { checked, bad, firstBad, wantTrust }
+  });
+  report.summary.total += 1;
+  if (pass) report.summary.passed += 1;
+  report.summary.failed = report.summary.total - report.summary.passed;
+  report.summary.allPass = report.summary.passed === report.summary.total;
+})();
+
 report.generatedAt = new Date().toISOString();
 
 report.elapsedMs = Date.now() - t0;

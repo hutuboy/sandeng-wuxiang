@@ -414,6 +414,9 @@ h1,h2,h3,p{margin:0}
 .accuse-card span{display:block;font-size:10px;color:var(--amber);letter-spacing:.08em;margin-top:2px}
 .accuse-card em{display:block;font-style:normal;font-size:10px;color:var(--violet);margin-top:5px;font-family:ui-monospace,monospace}
 .accuse-card:disabled{opacity:.4;cursor:not-allowed}
+/* 已离店的客人仍可指认（无相自己遁走时他就是唯一正确答案），只做视觉区分 */
+.accuse-card.left{border-style:dashed;opacity:.72}
+.accuse-card.left:hover{opacity:1}
 .accuse-note{grid-column:1/-1;font-size:10.5px;color:var(--dim);line-height:1.9}
 
 /* AI 决策面板 */

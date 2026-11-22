@@ -134,16 +134,25 @@
     var savedAct = ACT_ORDER.indexOf(s.act) >= 0 ? s.act : 'ask';
     if (savedAct === 'lamp') savedAct = 'ask';  /* 旧存档兼容：点灯幕已并入开夜卡 */
     App.act = savedAct;
-    /* 老存档兼容：忽略 URL；缺字段一律按 basic 契约值在内存补齐，不改写存档 */
+    /* 契约漂移校正（v1.8.6 第三轮）：读档时把 6 项判定阈值整体校正到当前契约。
+       旧实现只「补空洞」（undefined 才填），已有值一律不动 ⇒ 契约重标定对老存档完全不生效，
+       同一版本里老玩家跑旧规则（实测读档后 endingBestTrust 仍 65、fleeSuspicionAt 仍 48，
+       而新开局是 58 / 40），结算页还会拿旧门槛给出错误结论。
+       只动阈值，不动 lamps/clueCount/evadeBoost/temperature/redHerring/allowFlee：
+       后六项已经烘进这一夜的残卷与 NPC 状态，中途改写会让存档自相矛盾（规则见 difficulty.js）。 */
     var D = SD.Difficulty;
     var tier = D ? D.normalize(App.session.difficultyTier) : 'basic';
     App.session.difficultyTier = tier;
-    if (App.game && App.game.cs && App.game.cs.difficulty) {
-      var cd = App.game.cs.difficulty;
-      var full = D ? D.apply(tier, { night: App.game.night || 1 }) : null;
-      if (full) D.PARAM_KEYS.forEach(function (k) {
-        if (cd[k] === undefined || cd[k] === null) cd[k] = full[k];
-      });
+    if (App.game && App.game.cs) {
+      if (!App.game.cs.difficulty && D) {
+        /* v1.2.0 之前的存档没有 cs.difficulty：整份按当前契约补齐（没有旧值可漂移） */
+        App.game.cs.difficulty = D.apply(tier, { night: App.game.night || 1 });
+      } else if (D && D.refreshThresholds) {
+        var changed = D.refreshThresholds(App.game.cs.difficulty, tier, App.game.night || 1);
+        /* 只在内存里校正，不在这里落盘：AC-03 冻结口径是「续玩不得改写存档 JSON」。
+           下次任何动作都会 save()，校正值自然写回去，不需要在读档路径上开写口。 */
+        if (changed.length) UI.toast('存档按当前版本的难度契约校正了 ' + changed.length + ' 项阈值');
+      }
     }
     UI.resetCache();
     if (App.ended || App.game.phase === 'ended') {
