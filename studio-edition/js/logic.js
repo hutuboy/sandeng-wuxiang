@@ -42,11 +42,22 @@
     },
     basic: {
       group: 2, rest: false, op: 'AND', depth: 2,
-      lead: '处处都对不上，就是「无相」。',
+      /* 文案必须与作用域严格等价：AND 只吃前 group=2 条物证，第三夜多发的第 3 条
+         是「所有人说法都相符」的共识干扰件。旧文案「处处都对不上」是全称量词，
+         玩家会连第 3 条一起数 → 三人都不符 ≠ 条数 → 「无人满足」，实测初级档第三夜
+         按字面筛命中率 0%（150/150）。改成「两处」与同档 ask「两处都得对不上」一致，
+         也与 AND(前 2 条) 在 2 条 / 3 条物证下都严格等价。 */
+      lead: '两处都对不上，就是「无相」。',
       ask: '两处都得对不上'
     },
     intermediate: {
       group: 2, rest: false, op: 'NAND', depth: 3,
+      /* 「多数对得上」= 全部物证里超过半数相符。它在当前结构下与 NAND(前 2 条) 等价，
+         但这份等价**依赖两个前提**：① 本档 clueCount 恒为 3（Δ_clueCount=+1，见冻结契约
+         `difficulty-matrix-oracle.cjs` 的 intermediate|1..3）；② 第 3 条恒为共识干扰件
+         （所有人都相符）。于是「3 条里 2 条相符」⇔「前 2 条里至少 1 条相符」⇔ NAND。
+         ⚠️ 若将来把 clueCount 调回 2，2 条物证下「多数」退化成「两条都对得上」（NOR），
+         与 NAND 不再等价，本档会崩 —— 改动前先跑 T11 断言（文案字面筛人必须唯一命中）。 */
       lead: '多数对得上，就是「无相」。',
       ask: '至少一处说得圆'
     },
@@ -65,7 +76,7 @@
       lead: PLANS.novice.lead, ask: PLANS.novice.ask, tell: '一句对不上便露底'
     },
     cumulative: {
-      kind: 'cumulative', tier: 'basic', label: '处处都对不上', op: 'AND', depth: 2,
+      kind: 'cumulative', tier: 'basic', label: '两处都对不上', op: 'AND', depth: 2,
       lead: PLANS.basic.lead, ask: PLANS.basic.ask, tell: '只错一条的人不是他'
     },
     negative: {
@@ -117,16 +128,32 @@
     });
   }
 
-  /* 从「已收集证词」算每位客人在每个物证话题上的偏差：true / false / null(未问) */
+  /* 从「已收集证词」算每位客人在每个物证话题上的偏差：true / false / null(未问)
+   *
+   * ⚠️ 同一格可能被问到多次（第三夜无相会「改口」；交付 / 交心也会补一条）。
+   * 判定口径固定为「**只要任何一次说法与物证不符，就算不符**」：
+   * 物证是客观的，他确实说岔过；不能因为后来改口说对，就把先前那句抹掉。
+   * 旧实现取「最后一次」覆盖，于是改口一旦换成物证真值，犯人就当场「洗白」——
+   * 残卷式不再命中他，题面与「两次说法不同」的行为破绽互相打架（实测三夜档 35% 踩中，
+   * 洗白后 73% 的局残卷式无人命中、灯尽自动结算 49% 指错）。 */
   function deviations(cs, statements) {
-    var idx = {};
-    (statements || []).forEach(function (s) { idx[s.guestId + '|' + s.topic] = s; });
+    var anyDev = {}, seen = {}, expectOf = {};
+    (cs.clues || []).forEach(function (c) { expectOf[c.topic] = c.expect; });
+    (statements || []).forEach(function (s) {
+      if (!s || !s.topic) return;
+      if (!Object.prototype.hasOwnProperty.call(expectOf, s.topic)) return;
+      var k = s.guestId + '|' + s.topic;
+      seen[k] = 1;
+      var d = s.value !== expectOf[s.topic];
+      // 一旦确认不符就锁定为 true，后续「改口说对」不能把它翻回去
+      anyDev[k] = (anyDev[k] === true) ? true : d;
+    });
     var out = {};
     (cs.guests || []).forEach(function (q) {
       out[q.id] = {};
       (cs.clues || []).forEach(function (c) {
-        var s = idx[q.id + '|' + c.topic];
-        out[q.id][c.topic] = s ? (s.value !== c.expect) : null;
+        var k = q.id + '|' + c.topic;
+        out[q.id][c.topic] = seen[k] ? (anyDev[k] === true) : null;
       });
     });
     return out;

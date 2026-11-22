@@ -88,6 +88,10 @@
         game.guests.forEach(function (q) { raw[q.id] = post.share[q.id] * bonus; });
       }
     }
+    /* 改口是行为破绽，不依赖任何数值：信息不足、或后验三人并列时，它比「五五开的后验」更硬。
+       旧实现并列时 `>` 严格比较永远落在第一位客人身上（实测洗白局 206/423 指错，且系统性地指向 g0）。 */
+    var drift = (SD.Logic && SD.Logic.driftOf) ? SD.Logic.driftOf(game.cs, game.statements) : [];
+    if (drift.length === 1) raw[drift[0]] += 0.6;
     var total = 0;
     game.guests.forEach(function (q) { raw[q.id] += 0.12; total += raw[q.id]; });
     game.guests.forEach(function (q) { b[q.id] = C.round(raw[q.id] / total, 3); });
@@ -233,7 +237,11 @@
     var need = game.cs.clues.length * 2;                 // 最高结局门槛（与 accuse() 同一口径）
     var maxChain = game.cs.clues.length * game.guests.length;   // 理论上限：每条物证 × 每位客人
     var lampsAll = game.lamps;
-    var reachable = maxChain >= need && lampsAll >= need;       // 灯数不够也拿不到
+    /* 对簿一盏灯最多换「在座人数」格，纯 ASK 一灯一格。
+       旧口径按一灯一格判可达，会把高级档第三夜（3 盏灯 / 需 6 格）误报成「最高结局不可达」，
+       但实际上两场对簿（2 盏灯）就能凑够 6 格 —— 展示层不该说死。 */
+    var cellPerLamp = Math.max(1, Math.min(3, game.guests.length));
+    var reachable = maxChain >= need && lampsAll * cellPerLamp >= need;
 
     return {
       missed: missed, contradictions: contra, wastedAsks: wasted,

@@ -168,9 +168,37 @@
     var prev = (game.statements || []).filter(function (s) { return s.guestId === q.id && s.topic === topic; });
     if (!prev.length || prev[0].value !== base) return { value: base, surface: surf, drifted: false };
     var rng = rngFor(game, 'drift|' + topic);
-    var pool = id.values.filter(function (v) { return v !== base; });
+    /* 改口必须换成一个**仍然与物证不符**的说法。
+       若备选池只排除 base 而不排除物证真值，改口有概率直接说出真值 ——
+       那等于他当场把自己洗白了（实测 35%）。这里把 expect 也排除掉，
+       让「改口」始终是「换一种说法继续撒谎」，与行为破绽的语义一致。 */
+    var clue = null;
+    (game.cs.clues || []).forEach(function (c) { if (c.topic === topic) clue = c; });
+    var pool = id.values.filter(function (v) {
+      return v !== base && (!clue || v !== clue.expect);
+    });
+    if (!pool.length) pool = id.values.filter(function (v) { return v !== base; });
     var alt = rng.pick(pool);
     return { value: alt, surface: '（他停了一停）' + makeFallback(id, alt), drifted: true };
+  }
+
+  /* ---- 交付 / 交心：让他主动多摊开一条「尚未问过」的证词 ----
+   * 旧实现固定揭示 game.cs.lieTopic —— 那正是无相唯一说谎的那一格。
+   * 于是低档对三人各送一次礼（3 盏灯）就能直接读出「谁在 lieTopic 上不符」＝ 无相，
+   * 完全跳过推理（实测新手/初级 300/600 次必然锁定）；而中/高级档三人全不符或两人不符，
+   * 反而只剩噪音。同一个动作在低档是后门、在高档是陷阱，难度曲线被破坏。
+   * 现在改为：只在**有效物证话题**里挑一条该客还没被问过的，且优先避开 lieTopic，
+   * 让这两条分支回到「换一格信息」的定位 —— 与正常 ASK 的信息效率对齐，不再是必中答案。 */
+  function revealTopicFor(game, q) {
+    var asked = {};
+    (game.statements || []).forEach(function (s) { if (s.guestId === q.id) asked[s.topic] = 1; });
+    var ids = (game.cs.clues || []).map(function (c) { return c.topic; });
+    if (!ids.length) ids = C.TOPICS.map(function (t) { return t.id; });
+    var pool = ids.filter(function (t) { return !asked[t] && t !== game.cs.lieTopic; });
+    if (!pool.length) pool = ids.filter(function (t) { return !asked[t]; });
+    if (!pool.length) pool = ids.filter(function (t) { return t !== game.cs.lieTopic; });
+    if (!pool.length) pool = ids;
+    return rngFor(game, 'reveal|' + q.id + '|' + game.turn).pick(pool);
   }
 
   /* ---- 主入口：给定一个玩家动作，产出可审计的 NPC 决策 ---- */
@@ -243,15 +271,15 @@
         break;
       case 'GIFT':
         q.flags.gifted = true; s.affinity += 8;
-        var t2 = C.topic(game.cs.lieTopic);
+        var t2 = C.topic(revealTopicFor(game, q));
         decision.revealed = { guestId: q.id, guestName: q.name, topic: t2.id, value: q.alibi[t2.id], surface: q.surface[t2.id], byGift: true };
         decision.effects.push('交付物件 → 额外公开一条「' + t2.label + '」证词');
         break;
       case 'CONFIDE':
         q.flags.confided = true; s.trust += 8;
-        var t3 = C.topic(game.cs.lieTopic);
+        var t3 = C.topic(revealTopicFor(game, q));
         decision.revealed = { guestId: q.id, guestName: q.name, topic: t3.id, value: q.alibi[t3.id], surface: q.surface[t3.id], byConfide: true };
-        decision.effects.push('交心透底 → 主动摊开关键话题证词');
+        decision.effects.push('交心透底 → 主动摊开一条尚未问过的证词');
         break;
       case 'REFUSE':
         s.tension += 8; s.trust -= 6; s.suspicion += 10 * sg;

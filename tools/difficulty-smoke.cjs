@@ -965,7 +965,8 @@ function runRegression() {
   /* 逐条核字段，不只核退出码。
      项数契约 = 10（P4：T7/T8 改写、T9 新增 ⇒ 9；P5：T10「对簿」新增 ⇒ 10）。
      这是**项数**重标定，不是判据放宽：仍要求 allPass===true 且 passed===total。 */
-  const EXPECT_SELFTEST_TOTAL = 10;
+  // T1–T14：新增 T11（文案字面=判定）、T12（改口不洗白）、T13（送礼不泄答案）、T14（自动结算不指错）
+  const EXPECT_SELFTEST_TOTAL = 14;
   try {
     const st = selfReport;
     if (!st) throw new Error('本次自检未产出报告');

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-17T08:26:25.921Z",
+  "generatedAt": "2026-11-22T12:30:14.150Z",
   "version": "difficulty-smoke.v1",
   "specStatus": "OK",
   "implStatus": "WIRED",
@@ -1423,7 +1423,7 @@
         "selftest": {
           "pass": true,
           "exit": 0,
-          "tail": "  {\"checked\":480,\"bad\":0,\"firstBad\":null}\n  PASS  T10 对簿：1 灯换至多三格、不造假证词、平均换回 ≥2 格\n         {\"checked\":288,\"bad\":0,\"firstBad\":null,\"avgOpenedPerConfront\":{\"novice\":2.47,\"basic\":2.39,\"intermediate\":2.43,\"advanced\":2.35},\"thinTiers\":[]}\n---\n汇总: {\"total\":10,\"passed\":10,\"failed\":0,\"allPass\":true}\n缺陷复现 F-01 reproduced = true\n已写出: C:\\Users\\lll\\AppData\\Local\\Temp\\qa-difficulty-selftest-1794904078384.json\n"
+          "tail": "得洗白）\n         {\"checked\":240,\"bad\":0,\"firstBad\":null}\n  PASS  T13 交付/交心不泄露唯一区分（低档不得三盏灯锁定）\n         {\"checked\":240,\"bad\":0,\"firstBad\":null}\n  PASS  T14 信息完整时灯尽自动结算指向无相（belief 不得系统性偏向首位）\n         {\"checked\":720,\"bad\":0,\"firstBad\":null}\n---\n汇总: {\"total\":14,\"passed\":14,\"failed\":0,\"allPass\":true}\n缺陷复现 F-01 reproduced = true\n已写出: C:\\Users\\lll\\AppData\\Local\\Temp\\qa-difficulty-selftest-1795350673257.json\n"
         },
         "browserSmoke": {
           "pass": true,
@@ -1433,7 +1433,7 @@
         "guideSmoke": {
           "pass": true,
           "exit": 0,
-          "tail": "\"listenDispatchCount\":0,\"accuseDispatchCount\":0,\"gameplayModalOpenCount\":0,\"residualMaskCount\":0,\"lampsDelta\":0,\"statementsDelta\":0,\"turnDelta\":0,\"nonFileRequestCount\":0,\"requestfailedCount\":0,\"pageerrorCount\":0,\"consoleErrorCount\":0,\"markerWriteCountOnComplete\":1,\"markerWriteCountOnSkip\":1,\"markerWriteCountOnReplay\":0}\nscreenshots 19 | report d:\\Projects\\games\\AI造游戏\\tools\\guide-smoke-report.json\n"
+          "tail": "\"listenDispatchCount\":0,\"accuseDispatchCount\":0,\"gameplayModalOpenCount\":0,\"residualMaskCount\":0,\"lampsDelta\":0,\"statementsDelta\":0,\"turnDelta\":0,\"nonFileRequestCount\":0,\"requestfailedCount\":0,\"pageerrorCount\":0,\"consoleErrorCount\":0,\"markerWriteCountOnComplete\":1,\"markerWriteCountOnSkip\":1,\"markerWriteCountOnReplay\":0}\nscreenshots 19 | report D:\\Projects\\games\\AI造游戏\\tools\\guide-smoke-report.json\n"
         }
       },
       "evidence": "核退出码 + 核报告字段 + 核引导域 9 项负向计数的实测值 + 核门禁在交付清单执行链中的位置",
@@ -1501,265 +1501,265 @@
       "id": "D-10-novice",
       "pass": true,
       "status": "PASS",
-      "at": "2026-11-17T08:26:52.492Z"
+      "at": "2026-11-22T12:30:37.522Z"
     },
     {
       "id": "D-44-novice",
       "pass": true,
       "status": "PASS",
-      "at": "2026-11-17T08:26:53.439Z"
+      "at": "2026-11-22T12:30:38.008Z"
     },
     {
       "id": "D-10-basic",
       "pass": true,
       "status": "PASS",
-      "at": "2026-11-17T08:26:55.083Z"
+      "at": "2026-11-22T12:30:38.842Z"
     },
     {
       "id": "D-44-basic",
       "pass": true,
       "status": "PASS",
-      "at": "2026-11-17T08:26:55.913Z"
+      "at": "2026-11-22T12:30:39.209Z"
     },
     {
       "id": "D-10-intermediate",
       "pass": true,
       "status": "PASS",
-      "at": "2026-11-17T08:26:57.521Z"
+      "at": "2026-11-22T12:30:40.058Z"
     },
     {
       "id": "D-44-intermediate",
       "pass": true,
       "status": "PASS",
-      "at": "2026-11-17T08:26:58.304Z"
+      "at": "2026-11-22T12:30:40.392Z"
     },
     {
       "id": "D-10-advanced",
       "pass": true,
       "status": "PASS",
-      "at": "2026-11-17T08:27:00.098Z"
+      "at": "2026-11-22T12:30:41.218Z"
     },
     {
       "id": "D-44-advanced",
       "pass": true,
       "status": "PASS",
-      "at": "2026-11-17T08:27:00.862Z"
+      "at": "2026-11-22T12:30:41.542Z"
     },
     {
       "id": "D-20",
       "pass": true,
       "status": "PASS",
-      "at": "2026-11-17T08:27:02.573Z"
+      "at": "2026-11-22T12:30:42.282Z"
     },
     {
       "id": "D-21",
       "pass": true,
       "status": "PASS",
-      "at": "2026-11-17T08:27:03.866Z"
+      "at": "2026-11-22T12:30:42.922Z"
     },
     {
       "id": "D-22",
       "pass": true,
       "status": "PASS",
-      "at": "2026-11-17T08:27:05.095Z"
+      "at": "2026-11-22T12:30:43.547Z"
     },
     {
       "id": "D-23-大小写不符",
       "pass": true,
       "status": "PASS",
-      "at": "2026-11-17T08:27:06.381Z"
+      "at": "2026-11-22T12:30:44.156Z"
     },
     {
       "id": "D-23-首尾空格",
       "pass": true,
       "status": "PASS",
-      "at": "2026-11-17T08:27:07.633Z"
+      "at": "2026-11-22T12:30:44.777Z"
     },
     {
       "id": "D-23-空串",
       "pass": true,
       "status": "PASS",
-      "at": "2026-11-17T08:27:08.933Z"
+      "at": "2026-11-22T12:30:45.392Z"
     },
     {
       "id": "D-23-数字",
       "pass": true,
       "status": "PASS",
-      "at": "2026-11-17T08:27:10.145Z"
+      "at": "2026-11-22T12:30:46.038Z"
     },
     {
       "id": "D-23-中文档名",
       "pass": true,
       "status": "PASS",
-      "at": "2026-11-17T08:27:11.345Z"
+      "at": "2026-11-22T12:30:46.711Z"
     },
     {
       "id": "D-23-null/undefined",
       "pass": true,
       "status": "PASS",
-      "at": "2026-11-17T08:27:12.232Z"
+      "at": "2026-11-22T12:30:47.395Z"
     },
     {
       "id": "D-23-URL 编码残留",
       "pass": true,
       "status": "PASS",
-      "at": "2026-11-17T08:27:13.331Z"
+      "at": "2026-11-22T12:30:48.008Z"
     },
     {
       "id": "D-23-原型链键",
       "pass": true,
       "status": "PASS",
-      "at": "2026-11-17T08:27:14.604Z"
+      "at": "2026-11-22T12:30:48.608Z"
     },
     {
       "id": "D-23-汇总",
       "pass": true,
       "status": "PASS",
-      "at": "2026-11-17T08:27:14.640Z"
+      "at": "2026-11-22T12:30:48.622Z"
     },
     {
       "id": "D-23-toast-提示恰好一次",
       "pass": true,
       "status": "PASS",
-      "at": "2026-11-17T08:27:14.640Z"
+      "at": "2026-11-22T12:30:48.622Z"
     },
     {
       "id": "D-24",
       "pass": true,
       "status": "PASS",
-      "at": "2026-11-17T08:27:16.560Z"
+      "at": "2026-11-22T12:30:49.572Z"
     },
     {
       "id": "D-25",
       "pass": true,
       "status": "PASS",
-      "at": "2026-11-17T08:27:17.947Z"
+      "at": "2026-11-22T12:30:50.424Z"
     },
     {
       "id": "D-30",
       "pass": true,
       "status": "PASS",
-      "at": "2026-11-17T08:27:22.883Z"
+      "at": "2026-11-22T12:30:54.549Z"
     },
     {
       "id": "D-31b",
       "pass": true,
       "status": "PASS",
-      "at": "2026-11-17T08:27:25.087Z"
+      "at": "2026-11-22T12:30:55.666Z"
     },
     {
       "id": "D-32-novice|1",
       "pass": true,
       "status": "PASS",
-      "at": "2026-11-17T08:27:26.082Z"
+      "at": "2026-11-22T12:30:56.267Z"
     },
     {
       "id": "D-32-novice|2",
       "pass": true,
       "status": "PASS",
-      "at": "2026-11-17T08:27:27.146Z"
+      "at": "2026-11-22T12:30:56.888Z"
     },
     {
       "id": "D-32-novice|3",
       "pass": true,
       "status": "PASS",
-      "at": "2026-11-17T08:27:27.988Z"
+      "at": "2026-11-22T12:30:57.491Z"
     },
     {
       "id": "D-32-basic|1",
       "pass": true,
       "status": "PASS",
-      "at": "2026-11-17T08:27:29.215Z"
+      "at": "2026-11-22T12:30:58.099Z"
     },
     {
       "id": "D-32-basic|2",
       "pass": true,
       "status": "PASS",
-      "at": "2026-11-17T08:27:30.834Z"
+      "at": "2026-11-22T12:30:58.726Z"
     },
     {
       "id": "D-32-basic|3",
       "pass": true,
       "status": "PASS",
-      "at": "2026-11-17T08:27:32.257Z"
+      "at": "2026-11-22T12:30:59.325Z"
     },
     {
       "id": "D-32-intermediate|1",
       "pass": true,
       "status": "PASS",
-      "at": "2026-11-17T08:27:33.306Z"
+      "at": "2026-11-22T12:30:59.949Z"
     },
     {
       "id": "D-32-intermediate|2",
       "pass": true,
       "status": "PASS",
-      "at": "2026-11-17T08:27:34.498Z"
+      "at": "2026-11-22T12:31:00.674Z"
     },
     {
       "id": "D-32-intermediate|3",
       "pass": true,
       "status": "PASS",
-      "at": "2026-11-17T08:27:35.814Z"
+      "at": "2026-11-22T12:31:01.342Z"
     },
     {
       "id": "D-32-advanced|1",
       "pass": true,
       "status": "PASS",
-      "at": "2026-11-17T08:27:37.179Z"
+      "at": "2026-11-22T12:31:01.968Z"
     },
     {
       "id": "D-32-advanced|2",
       "pass": true,
       "status": "PASS",
-      "at": "2026-11-17T08:27:38.533Z"
+      "at": "2026-11-22T12:31:02.610Z"
     },
     {
       "id": "D-32-advanced|3",
       "pass": true,
       "status": "PASS",
-      "at": "2026-11-17T08:27:39.945Z"
+      "at": "2026-11-22T12:31:03.258Z"
     },
     {
       "id": "D-44-极值",
       "pass": true,
       "status": "PASS",
-      "at": "2026-11-17T08:27:42.165Z"
+      "at": "2026-11-22T12:31:04.220Z"
     },
     {
       "id": "D-34",
       "pass": true,
       "status": "PASS",
-      "at": "2026-11-17T08:27:44.128Z"
+      "at": "2026-11-22T12:31:05.238Z"
     },
     {
       "id": "D-35",
       "pass": true,
       "status": "PASS",
-      "at": "2026-11-17T08:27:45.883Z"
+      "at": "2026-11-22T12:31:06.075Z"
     },
     {
       "id": "D-45",
       "pass": true,
       "status": "PASS",
-      "at": "2026-11-17T08:27:47.194Z"
+      "at": "2026-11-22T12:31:06.708Z"
     },
     {
       "id": "D-46",
       "pass": false,
       "status": "UNCOVERED",
-      "at": "2026-11-17T08:27:54.526Z"
+      "at": "2026-11-22T12:31:11.248Z"
     },
     {
       "id": "D-55",
       "pass": true,
       "status": "PASS",
-      "at": "2026-11-17T08:27:58.337Z"
+      "at": "2026-11-22T12:31:13.221Z"
     },
     {
       "id": "D-40/41/42",
       "pass": true,
       "status": "PASS",
-      "at": "2026-11-17T08:29:14.847Z"
+      "at": "2026-11-22T12:32:12.893Z"
     }
   ],
   "tierMatrix": [
@@ -1899,7 +1899,7 @@
   "screenshots": [
     {
       "file": "docs/screenshots/difficulty-novice.png",
-      "bytes": 591336,
+      "bytes": 591414,
       "ok": true,
       "sig": {
         "screen": "screen-game",
@@ -1911,7 +1911,7 @@
     },
     {
       "file": "docs/screenshots/difficulty-basic.png",
-      "bytes": 590003,
+      "bytes": 589064,
       "ok": true,
       "sig": {
         "screen": "screen-game",
@@ -1923,7 +1923,7 @@
     },
     {
       "file": "docs/screenshots/difficulty-intermediate.png",
-      "bytes": 590476,
+      "bytes": 592533,
       "ok": true,
       "sig": {
         "screen": "screen-game",
@@ -1935,7 +1935,7 @@
     },
     {
       "file": "docs/screenshots/difficulty-advanced.png",
-      "bytes": 591533,
+      "bytes": 593079,
       "ok": true,
       "sig": {
         "screen": "screen-game",
@@ -1947,7 +1947,7 @@
     },
     {
       "file": "docs/screenshots/difficulty-advanced-night3.png",
-      "bytes": 591417,
+      "bytes": 591723,
       "ok": true,
       "sig": {
         "screen": "screen-game",
@@ -1959,7 +1959,7 @@
     },
     {
       "file": "docs/screenshots/difficulty-human-path-01-cover.png",
-      "bytes": 763751,
+      "bytes": 763028,
       "ok": true,
       "sig": {
         "screen": "screen-intro",
@@ -1971,7 +1971,7 @@
     },
     {
       "file": "docs/screenshots/difficulty-human-path-02-select.png",
-      "bytes": 761891,
+      "bytes": 759937,
       "ok": true,
       "sig": {
         "screen": "screen-intro",
@@ -1983,7 +1983,7 @@
     },
     {
       "file": "docs/screenshots/difficulty-human-path-03-game.png",
-      "bytes": 588669,
+      "bytes": 590221,
       "ok": true,
       "sig": {
         "screen": "screen-game",
@@ -2024,7 +2024,7 @@
       "reviewer": "team-lead",
       "note": "第 1 夜·初级（默认档）；6 / 6 盏；「1 条物证 / 共 6 盏灯 seed SD-PVRA4ZFPn1」；叙事「灯只点 6 回」。与 v1.1.0 基线一致，默认档外观未被改动。",
       "sigMatched": true,
-      "bytesRatio": 0.951,
+      "bytesRatio": 0.949,
       "bytesInBand": true,
       "pixelHashMatched": false,
       "sig": {
@@ -2042,7 +2042,7 @@
       "reviewer": "team-lead",
       "note": "第 1 夜·中级；5 / 5 盏；「2 条物证 · 至少 3 次问话 / 共 5 盏灯 seed SD-PVSLYR8In1」；物证框出现 2 张、对话区 2 条物证文本，与 clueCount+1 一致；版面未因多一条物证而挤压。",
       "sigMatched": true,
-      "bytesRatio": 0.898,
+      "bytesRatio": 0.901,
       "bytesInBand": true,
       "pixelHashMatched": false,
       "sig": {
@@ -2060,7 +2060,7 @@
       "reviewer": "team-lead",
       "note": "第 1 夜·高级；4 / 4 盏；「2 条物证 · 至少 3 次问话 / 共 4 盏灯 seed SD-PVTXZ0x2n1」；4 盏仍满足「至少 3 次问话」可解下限；客人卡与话题区完整。",
       "sigMatched": true,
-      "bytesRatio": 0.898,
+      "bytesRatio": 0.9,
       "bytesInBand": true,
       "pixelHashMatched": false,
       "sig": {
@@ -2114,7 +2114,7 @@
       "reviewer": "team-lead",
       "note": "真实指针点「初级」后：选中态保持在「初级」，未出现双选或选中丢失；四档文案完整、字距均匀，无换行溢出。",
       "sigMatched": true,
-      "bytesRatio": 0.998,
+      "bytesRatio": 0.996,
       "bytesInBand": true,
       "pixelHashMatched": false,
       "sig": {
@@ -2132,7 +2132,7 @@
       "reviewer": "team-lead",
       "note": "真实指针点「点亮·开始守灯」后进入对局：初级 6 / 6 盏、三客人卡与话题栏渲染完整、指认按钮可用；说明从封面选档到进夜整条路径无阻断。",
       "sigMatched": true,
-      "bytesRatio": 0.946,
+      "bytesRatio": 0.949,
       "bytesInBand": true,
       "pixelHashMatched": false,
       "sig": {
@@ -2156,7 +2156,7 @@
     "selftest": {
       "pass": true,
       "exit": 0,
-      "tail": "  {\"checked\":480,\"bad\":0,\"firstBad\":null}\n  PASS  T10 对簿：1 灯换至多三格、不造假证词、平均换回 ≥2 格\n         {\"checked\":288,\"bad\":0,\"firstBad\":null,\"avgOpenedPerConfront\":{\"novice\":2.47,\"basic\":2.39,\"intermediate\":2.43,\"advanced\":2.35},\"thinTiers\":[]}\n---\n汇总: {\"total\":10,\"passed\":10,\"failed\":0,\"allPass\":true}\n缺陷复现 F-01 reproduced = true\n已写出: C:\\Users\\lll\\AppData\\Local\\Temp\\qa-difficulty-selftest-1794904078384.json\n"
+      "tail": "得洗白）\n         {\"checked\":240,\"bad\":0,\"firstBad\":null}\n  PASS  T13 交付/交心不泄露唯一区分（低档不得三盏灯锁定）\n         {\"checked\":240,\"bad\":0,\"firstBad\":null}\n  PASS  T14 信息完整时灯尽自动结算指向无相（belief 不得系统性偏向首位）\n         {\"checked\":720,\"bad\":0,\"firstBad\":null}\n---\n汇总: {\"total\":14,\"passed\":14,\"failed\":0,\"allPass\":true}\n缺陷复现 F-01 reproduced = true\n已写出: C:\\Users\\lll\\AppData\\Local\\Temp\\qa-difficulty-selftest-1795350673257.json\n"
     },
     "browserSmoke": {
       "pass": true,
@@ -2166,7 +2166,7 @@
     "guideSmoke": {
       "pass": true,
       "exit": 0,
-      "tail": "\"listenDispatchCount\":0,\"accuseDispatchCount\":0,\"gameplayModalOpenCount\":0,\"residualMaskCount\":0,\"lampsDelta\":0,\"statementsDelta\":0,\"turnDelta\":0,\"nonFileRequestCount\":0,\"requestfailedCount\":0,\"pageerrorCount\":0,\"consoleErrorCount\":0,\"markerWriteCountOnComplete\":1,\"markerWriteCountOnSkip\":1,\"markerWriteCountOnReplay\":0}\nscreenshots 19 | report d:\\Projects\\games\\AI造游戏\\tools\\guide-smoke-report.json\n"
+      "tail": "\"listenDispatchCount\":0,\"accuseDispatchCount\":0,\"gameplayModalOpenCount\":0,\"residualMaskCount\":0,\"lampsDelta\":0,\"statementsDelta\":0,\"turnDelta\":0,\"nonFileRequestCount\":0,\"requestfailedCount\":0,\"pageerrorCount\":0,\"consoleErrorCount\":0,\"markerWriteCountOnComplete\":1,\"markerWriteCountOnSkip\":1,\"markerWriteCountOnReplay\":0}\nscreenshots 19 | report D:\\Projects\\games\\AI造游戏\\tools\\guide-smoke-report.json\n"
     }
   },
   "coverageGaps": [

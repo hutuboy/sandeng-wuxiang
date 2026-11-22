@@ -220,6 +220,160 @@ const PER = Math.min(N, 60);
   report.summary.allPass = report.summary.passed === report.summary.total;
 })();
 
+// ── T11 残卷文案的字面含义必须与引擎判定等价 ───────────────────────────────
+// 这是本轮修复的核心回归防线：旧版「处处都对不上」是全称量词，而 AND 只吃前 2 条，
+// 初级档第三夜多发第 3 条共识干扰件 → 按文案字面筛「无人满足」（实测 0%）。
+// 断言方式刻意**不复用 cs.logic.expr**，而是按玩家看到的文案逐档重写筛选规则。
+(function () {
+  let checked = 0, bad = 0, firstBad = null;
+  function literalHit(tier, dev, topics) {
+    const v = topics.map(t => dev[t]);
+    if (tier === 'novice') return v.some(x => x === true);          // 有一处对不上
+    if (tier === 'basic') return v.filter(x => x === true).length >= 2; // 两处都对不上
+    if (tier === 'advanced') return v.filter(x => x === true).length === 1; // 恰好只错一处
+    return v.filter(x => x === false).length >= Math.ceil(v.length / 2);    // 多数对得上
+  }
+  for (const tier of TIERS) {
+    for (let s = 0; s < PER; s++) {
+      for (let night = 1; night <= 3; night++) {
+        const cs = SD.Director.generate('LT' + s, night, tier);
+        const dev = L.devFromAlibi(cs);
+        const topics = cs.clues.map(c => c.topic);
+        const pred = cs.guests.filter(q => literalHit(tier, dev[q.id], topics)).map(q => q.id);
+        checked++;
+        if (!(pred.length === 1 && pred[0] === cs.impostorId)) {
+          bad++;
+          if (!firstBad) firstBad = { tier, night, seed: 'LT' + s, pred, impostor: cs.impostorId };
+        }
+      }
+    }
+  }
+  const pass = bad === 0;
+  report.cases.push({
+    name: 'T11 残卷文案字面筛人 = 唯一命中无相（四档 × 三夜）',
+    pass, detail: { checked, bad, firstBad }
+  });
+  report.summary.total += 1;
+  if (pass) report.summary.passed += 1;
+  report.summary.failed = report.summary.total - report.summary.passed;
+  report.summary.allPass = report.summary.passed === report.summary.total;
+})();
+
+// ── T12 改口不得把犯人「洗白」─────────────────────────────────────────────
+// 第三夜无相被问第二次会改口；改口后的值**必须仍然与物证不符**。
+// 旧版备选池只排除 base，35% 会随机说出物证真值 → 残卷式不再命中他。
+(function () {
+  let checked = 0, bad = 0, firstBad = null;
+  for (const tier of TIERS) {
+    for (let s = 0; s < PER; s++) {
+      const g = SD.Game.create('DW' + s, 3, { tierId: tier });
+      const d = g.cs.drift;
+      if (!d) continue;
+      const imp = g.guests.filter(q => q.id === d.guestId)[0];
+      const clue = g.cs.clues.filter(c => c.topic === d.topic)[0];
+      if (!imp || !clue) continue;
+      SD.Game.dispatch(g, { type: 'ASK', guestId: imp.id, topic: d.topic, tone: 'warm' }, { forceNpcAction: 'ANSWER_TRUE' });
+      SD.Game.dispatch(g, { type: 'ASK', guestId: imp.id, topic: d.topic, tone: 'warm' }, { forceNpcAction: 'ANSWER_TRUE' });
+      const list = g.statements.filter(x => x.guestId === imp.id && x.topic === d.topic);
+      checked++;
+      const second = list[list.length - 1];
+      if (list.length > 1 && second && second.value === clue.expect) {
+        bad++;
+        if (!firstBad) firstBad = { tier, seed: 'DW' + s, topic: d.topic, expect: clue.expect, said: second.value, note: '改口说出了物证真值' };
+      }
+    }
+  }
+  const pass = bad === 0;
+  report.cases.push({
+    name: 'T12 改口后的说法仍与物证不符（不得洗白）',
+    pass, detail: { checked, bad, firstBad }
+  });
+  report.summary.total += 1;
+  if (pass) report.summary.passed += 1;
+  report.summary.failed = report.summary.total - report.summary.passed;
+  report.summary.allPass = report.summary.passed === report.summary.total;
+})();
+
+// ── T13 交付 / 交心不得成为「一盏灯读出答案」的后门 ────────────────────────
+// 旧版两条分支固定揭示 lieTopic（无相唯一说谎的那一格），低档三人各送一次礼即可锁定。
+// 现在改为随机给一条尚未问过的有效物证话题，断言「三人各送一次不能形成唯一区分」。
+(function () {
+  let checked = 0, bad = 0, firstBad = null;
+  for (const tier of TIERS) {
+    for (let s = 0; s < PER; s++) {
+      const g = SD.Game.create('GF' + s, 1, { tierId: tier });
+      for (const q of g.guests.slice()) {
+        SD.Game.dispatch(g, { type: 'ASK', guestId: q.id, topic: g.cs.clues[0].topic, tone: 'warm' }, { forceNpcAction: 'GIFT' });
+      }
+      const expectOf = {};
+      g.cs.clues.forEach(c => { expectOf[c.topic] = c.expect; });
+      const byTopic = {};
+      g.statements.filter(x => x.byGift).forEach(x => {
+        (byTopic[x.topic] = byTopic[x.topic] || []).push(x);
+      });
+      /* 只防「直接锁定无相」：三人若在同一话题上开口、且唯一不符者恰是无相，等于白送答案。
+         唯一不符者是**无辜诱饵**不算泄露 —— 诱饵本来就该误导玩家，那是设计意图，不是后门。 */
+      let leak = false;
+      Object.keys(byTopic).forEach(t => {
+        const arr = byTopic[t];
+        if (arr.length < g.guests.length) return;      // 三人没在同一话题上开口，无法横向比
+        const devi = arr.filter(x => x.value !== expectOf[t]);
+        if (devi.length === 1 && devi[0].guestId === g.cs.impostorId) leak = true;
+      });
+      checked++;
+      if (leak) {
+        bad++;
+        if (!firstBad) firstBad = { tier, seed: 'GF' + s, note: '三人各送一次礼即直接锁定无相' };
+      }
+    }
+  }
+  const pass = bad === 0;
+  report.cases.push({
+    name: 'T13 交付/交心不泄露唯一区分（低档不得三盏灯锁定）',
+    pass, detail: { checked, bad, firstBad }
+  });
+  report.summary.total += 1;
+  if (pass) report.summary.passed += 1;
+  report.summary.failed = report.summary.total - report.summary.passed;
+  report.summary.allPass = report.summary.passed === report.summary.total;
+})();
+
+// ── T14 信息完整时，灯尽自动结算不得指错 ────────────────────────────────────
+// belief 是「灯烧完自动指认」的唯一依据。旧版在三人后验并列时用 `>` 严格比较，
+// 永远选第一位客人（系统性指向 g0）。
+(function () {
+  let checked = 0, bad = 0, firstBad = null;
+  for (const tier of TIERS) {
+    for (let s = 0; s < PER; s++) {
+      for (let night = 1; night <= 3; night++) {
+        const g = SD.Game.create('BL' + s, night, { tierId: tier });
+        const st = [];
+        for (const q of g.guests) for (const c of g.cs.clues) {
+          st.push({ guestId: q.id, guestName: q.name, topic: c.topic, value: q.alibi[c.topic] });
+        }
+        const fake = { cs: g.cs, guests: g.guests, statements: st };
+        const b = SD.Game.belief(fake);
+        let best = null, bv = -1;
+        Object.keys(b).forEach(k => { if (b[k] > bv) { bv = b[k]; best = k; } });
+        checked++;
+        if (best !== g.cs.impostorId) {
+          bad++;
+          if (!firstBad) firstBad = { tier, night, seed: 'BL' + s, belief: b, best, impostor: g.cs.impostorId };
+        }
+      }
+    }
+  }
+  const pass = bad === 0;
+  report.cases.push({
+    name: 'T14 信息完整时灯尽自动结算指向无相（belief 不得系统性偏向首位）',
+    pass, detail: { checked, bad, firstBad }
+  });
+  report.summary.total += 1;
+  if (pass) report.summary.passed += 1;
+  report.summary.failed = report.summary.total - report.summary.passed;
+  report.summary.allPass = report.summary.passed === report.summary.total;
+})();
+
 report.generatedAt = new Date().toISOString();
 
 report.elapsedMs = Date.now() - t0;

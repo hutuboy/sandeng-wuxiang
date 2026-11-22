@@ -67,7 +67,7 @@ async function boardText(page) {
 const FORMULA_RE = /[∧∨¬⊕]/;
 const NATURE = {
   novice: '有一处对不上，就是「无相」',
-  basic: '处处都对不上，就是「无相」',
+  basic: '两处都对不上，就是「无相」',
   intermediate: '多数对得上，就是「无相」',
   advanced: '恰好只错一处，就是「无相」'
 };
@@ -170,7 +170,7 @@ const NATURE = {
     const txt = mm.textContent;
     return {
       title: (mm.querySelector('.modal-head h3') || {}).textContent || '',
-      tiers: ['有一处对不上，就是「无相」', '处处都对不上，就是「无相」',
+      tiers: ['有一处对不上，就是「无相」', '两处都对不上，就是「无相」',
         '多数对得上，就是「无相」', '恰好只错一处，就是「无相」'].filter(s => txt.indexOf(s) !== -1),
       leaksFormula: /[∧∨¬⊕]/.test(txt)
     };
@@ -194,7 +194,7 @@ const NATURE = {
       visible: el.getBoundingClientRect().height > 4
     };
   });
-  const PIN_RE = /^✓找破绽：(有一处对不上|处处都对不上|多数对得上|恰好只错一处)$/;
+  const PIN_RE = /^✓找破绽：(有一处对不上|两处都对不上|多数对得上|恰好只错一处)$/;
   check('证词簿置顶 = 「✓ 找破绽：判定句」', !!pin && PIN_RE.test(pin.text), pin && pin.text);
   check('置顶挂在证词簿、压在证词之上', !!pin && pin.inLeft && pin.aboveList && pin.visible);
   check('置顶不再印件数 / 灯数', !!pin && !/件物证|盏灯/.test(pin.text));
