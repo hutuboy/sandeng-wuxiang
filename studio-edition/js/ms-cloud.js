@@ -81,7 +81,7 @@
     if (save) save.onclick = saveCloud;
     if (load) load.onclick = loadCloud;
     if (submit) submit.onclick = submitScore;
-    if (board) board.onclick = showBoard;
+    if (board) board.onclick = function () { showBoard(); };   /* 别直传 showBoard：会把 MouseEvent 当档位 */
   }
 
   function panel() {
@@ -96,7 +96,7 @@
         '<button type="button" class="btn" id="cloud-do-submit">同步三夜成绩</button>' +
         '<button type="button" class="btn btn-ghost" id="cloud-do-board">查看排行榜</button>' +
         '</div><div id="cloud-out" class="cloud-out"></div>' +
-        '<p class="cloud-note">每夜结算会自动备份云档；第三夜结算还会自动上传成绩。这里可手动覆盖备份或重传成绩。存档按浏览器身份隔离，排行榜只保留最高总分，属于趣味榜。</p>');
+        '<p class="cloud-note">每夜结算会自动备份云档；第三夜结算还会自动上传成绩。这里可手动覆盖备份或重传成绩。存档按浏览器身份隔离；排行榜按难度分四张榜，每人每档只留最高总分 —— 灯的余量随档位变，分数不跨档比，属于趣味榜。</p>');
       bindActions();
       out('<p>已就绪。云档每夜自动备份，成绩第三夜自动上传。</p>');
     }).catch(fail);
@@ -230,24 +230,47 @@
     return promise;
   }
 
-  function showBoard() {
+  /* ---- 排行榜：四档分榜 ----
+     以前所有人混在一张榜上：新手级 8 盏灯、高级 3 盏，得分里 `余灯×15` 与 `证据链×110`
+     都跟档位强相关，同一份操作在新手级天然多拿分 —— 榜单实际在比「谁选的低档」。
+     现在按档分榜（服务端只回 id），档位名仍走 SD.Difficulty.label()，不留第二份字典。 */
+  var boardTier = null;
+  function tierLabel(id) {
+    var D = g.SD && g.SD.Difficulty;
+    return (D && D.label) ? D.label(id) : String(id || '');
+  }
+  function showBoard(tier) {
+    var want = (typeof tier === 'string' && tier) ? tier : boardTier;
     out('<p>正在读取排行榜…</p>');
-    api('/leaderboard').then(function (j) {
+    api('/leaderboard' + (want ? '?tier=' + encodeURIComponent(want) : '')).then(function (j) {
+      boardTier = j.tier || 'basic';
+      var tabs = (j.tiers || []).map(function (t) {
+        return '<button type="button" class="cloud-tab' + (t.id === boardTier ? ' on' : '') +
+          '" data-board-tier="' + esc(t.id) + '">' + esc(tierLabel(t.id)) +
+          '<em>' + esc(t.count) + '</em></button>';
+      }).join('');
+      var head = '<div class="cloud-tabs">' + tabs + '</div>';
       var rows = j.rows || [];
-      if (!rows.length) { out('<p>榜上还没有人。守满三夜，做第一个。</p>'); return; }
-      var html = '<div class="cloud-table"><table><thead><tr><th>#</th><th>侠名</th><th>累计分</th><th>命中</th><th>档位</th><th>余灯</th></tr></thead><tbody>';
+      if (!rows.length) {
+        out(head + '<p>「' + esc(tierLabel(boardTier)) + '」这一档还没有人。守满三夜，做第一个。</p>');
+        return;
+      }
+      /* 分档口径写在面板页脚（静态那句），这里不再重复，只报本档人数 */
+      var note = '<p class="cloud-note">本档 ' + esc(j.total || rows.length) + ' 人。</p>';
+      var html = '<div class="cloud-table"><table><thead><tr><th>#</th><th>侠名</th><th>累计分</th><th>命中</th><th>余灯</th></tr></thead><tbody>';
       rows.forEach(function (r) {
         html += '<tr' + (r.me ? ' class="is-me"' : '') + '><td>' + esc(r.rank) + '</td><td>' + esc(r.name) +
-          '</td><td>' + esc(r.total_score) + '</td><td>' + esc(r.correct) + '/3</td><td>' + esc(r.difficulty) +
-          '</td><td>' + esc(r.lamps_left) + '</td></tr>';
+          '</td><td>' + esc(r.total_score) + '</td><td>' + esc(r.correct) + '/3</td><td>' + esc(r.lamps_left) + '</td></tr>';
       });
-      out(html + '</tbody></table></div>');
+      out(head + html + '</tbody></table></div>' + note);
     }).catch(fail);
   }
 
   document.addEventListener('click', function (e) {
     var t = e.target && e.target.closest ? e.target : null;
     if (!t) return;
+    var tab = t.closest('[data-board-tier]');
+    if (tab) { showBoard(tab.getAttribute('data-board-tier')); return; }
     if (t.closest('#btn-cloud') || t.closest('#btn-cloud-game') || t.closest('#btn-cloud-finale')) panel();
   });
 

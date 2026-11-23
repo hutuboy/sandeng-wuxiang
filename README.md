@@ -22,7 +22,7 @@ license: mit
 ## 直接试玩
 
 **在线试玩（魔搭创空间）**：https://modelscope.cn/studios/hutuboy/sandeng-wuxiang
-（**Docker 类型**（v1.8.0 起）· 公开访问 · 免费 CPU；直连应用地址 `https://hutuboy-sandeng-wuxiang.ms.show/`）；云档 / 排行榜免注册，由浏览器 Cookie `sd_uid` 自动生成侠名，每夜结算自动备份进度、第三夜结算自动上传成绩。
+（**Docker 类型**（v1.8.0 起）· 公开访问 · 免费 CPU；直连应用地址 `https://hutuboy-sandeng-wuxiang.ms.show/`）；云档 / 排行榜免注册，由浏览器 Cookie `sd_uid` 自动生成侠名，每夜结算自动备份进度、第三夜结算自动上传成绩；排行榜**按难度分四张榜**（每档各留最高分，不全混一榜比）。
 
 本地试玩：双击根目录 `index.html` 即可（无需安装、无需构建、无需联网）。
 也可起一个静态服务器：

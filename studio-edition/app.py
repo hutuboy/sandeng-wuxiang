@@ -15,6 +15,7 @@ import secrets
 import sys
 import threading
 import time
+import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -23,6 +24,10 @@ PORT = int(os.environ.get("PORT", "7860"))
 CLOUD_FILE = Path(os.environ.get("CLOUD_FILE", "/mnt/workspace/sandeng-cloud/cloud.json"))
 COOKIE = "sd_uid"
 UID_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
+# 难度档位：与 js/difficulty.js 的 IDS 同序同名（中文名不在这里存，前端用 Difficulty.label() 取，
+# 避免第二份档位名字典）。服务端只用 id 做分档。
+TIERS = ("novice", "basic", "intermediate", "advanced")
+DEFAULT_TIER = "basic"
 MAX_BODY = 4 * 1024 * 1024
 _lock = threading.Lock()
 
@@ -82,10 +87,54 @@ def _uid_and_cookie(handler):
     return uid, uid
 
 
+def _tier(raw) -> str:
+    """归一化难度 id：非法/缺失一律回落 basic。
+
+    以前 `_clean_score` 只做 `_text(...,20) or "basic"`，客户端可以塞任意字符串 →
+    榜单会被刷出无数个"自定义档"。现在档位集合是闭集。
+    """
+    t = _text(raw, 20).strip().lower()
+    return t if t in TIERS else DEFAULT_TIER
+
+
+def _score_key(uid: str, tier: str) -> str:
+    return "%s|%s" % (uid, tier)
+
+
+def _migrate_scores(data: dict) -> bool:
+    """把「每人一条总记录」迁移成「每人每档一条」。
+
+    v1.8.6 之前的 `scores` 是 {uid: row}，所有人混在一张榜上：新手级灯多、余灯分高，
+    天然压着高级档 —— 高级档打得再好也排不上。改成按档分榜后必须每人每档各留一条，
+    所以 key 变成 `uid|tier`。旧 key 是裸 uid，就地迁移、幂等，不需停机。
+    """
+    scores = data.get("scores")
+    if not isinstance(scores, dict):
+        data["scores"] = {}
+        return True
+    legacy = [k for k in scores.keys() if "|" not in str(k)]
+    if not legacy:
+        return False
+    for k in legacy:
+        row = scores.pop(k) or {}
+        if not isinstance(row, dict):
+            continue
+        nk = _score_key(str(k), _tier(row.get("difficulty")))
+        old = scores.get(nk)
+        if not isinstance(old, dict) or int(old.get("total_score", 0) or 0) < int(row.get("total_score", 0) or 0):
+            scores[nk] = row
+    return True
+
+
 def _read_cloud() -> dict:
     try:
         data = json.loads(CLOUD_FILE.read_text(encoding="utf-8"))
         if data.get("v") == 1 and isinstance(data.get("users"), dict) and isinstance(data.get("scores"), dict):
+            if _migrate_scores(data):
+                try:
+                    _write_cloud(data)
+                except Exception:
+                    pass      # 只读 FS 退化：内存里已迁移，不影响本次返回
             return data
     except Exception:
         pass
@@ -140,7 +189,7 @@ def _clean_score(raw) -> dict:
         "total_score": int(_num(raw.get("total_score"), 0, 100000)),
         "lamps_left": int(_num(raw.get("lamps_left"), 0, 12)),
         "seed": _text(raw.get("seed"), 40),
-        "difficulty": _text(raw.get("difficulty"), 20) or "basic",
+        "difficulty": _tier(raw.get("difficulty")),
         "chain_count": int(_num(raw.get("chain_count"), 0, 99)),
         "nights": nights,
     }
@@ -174,38 +223,62 @@ def _load_for(uid: str) -> dict:
 
 def _submit_for(uid: str, raw) -> dict:
     incoming = _clean_score(raw)
+    tier = incoming["difficulty"]
+    key = _score_key(uid, tier)
     with _lock:
         data = _read_cloud()
         name = (data["users"].get(uid) or {}).get("name") or _username(uid)
-        old = data["scores"].get(uid)
+        old = data["scores"].get(key)
         if not old or incoming["total_score"] > int(old.get("total_score", -1)):
             row = dict(incoming)
             row["name"] = name
             row["created_at"] = int(time.time())
-            data["scores"][uid] = row
+            data["scores"][key] = row
             data["users"].setdefault(uid, {"name": name, "state": None, "updated_at": int(time.time())})
             _write_cloud(data)
         else:
             row = old
-    return {"ok": True, "name": name, "total_score": int(row.get("total_score", 0))}
+    return {"ok": True, "name": name, "difficulty": tier, "total_score": int(row.get("total_score", 0))}
 
 
-def _leaderboard(me_uid: str) -> dict:
+def _leaderboard(me_uid: str, want_tier=None) -> dict:
+    """分档榜单：四档各一张榜，不同档位不互比。
+
+    为什么必须分档（v1.8.6）：得分里 `lampsLeft × 15` 与 `chain × 110` 都与档位强相关 ——
+    新手级 8 盏灯、高级 3 盏，同一份操作在新手级天然多拿 75 分；混在一张榜上，
+    排名实际在比"谁选的低档"，等于劝所有人都去打新手级。
+    分档不改任何得分公式（得分仍是那一夜的真实战绩），只改"跟谁比"。
+    """
     with _lock:
         scores = _read_cloud()["scores"]
-    rows = []
-    for uid, rec in scores.items():
+    by_tier = {t: [] for t in TIERS}
+    for key, rec in scores.items():
+        if not isinstance(rec, dict):
+            continue
+        key_s = str(key)
+        uid, _, suffix = key_s.partition("|")
+        tier = suffix if suffix in by_tier else _tier(rec.get("difficulty"))
         row = dict(rec)
+        row["difficulty"] = tier
         row["me"] = (uid == me_uid)
-        rows.append(row)
-    rows.sort(key=lambda r: (-int(r.get("total_score", 0)),
-                             -int(r.get("correct", 0)),
-                             int(r.get("created_at", 0)),
-                             str(r.get("name", ""))))
-    for i, row in enumerate(rows):
-        row["rank"] = i + 1
+        by_tier[tier].append(row)
+    for tier in TIERS:
+        rows = by_tier[tier]
+        rows.sort(key=lambda r: (-int(r.get("total_score", 0)),
+                                 -int(r.get("correct", 0)),
+                                 int(r.get("created_at", 0)),
+                                 str(r.get("name", ""))))
+        for i, row in enumerate(rows):
+            row["rank"] = i + 1
+    # 没指定档位时：给调用者自己打过的最难那一档（reversed ⇒ advanced 优先），没打过就 basic
+    if want_tier:
+        selected = _tier(want_tier)
+    else:
+        selected = next((t for t in reversed(TIERS) if any(r["me"] for r in by_tier[t])), DEFAULT_TIER)
+    rows = by_tier[selected]
     mine = next((r for r in rows if r.get("me")), None)
-    return {"ok": True, "rows": rows[:50], "me": mine, "total": len(rows), "online": True}
+    return {"ok": True, "tier": selected, "rows": rows[:50], "me": mine, "total": len(rows),
+            "tiers": [{"id": t, "count": len(by_tier[t])} for t in TIERS], "online": True}
 
 
 def inject_config(html: bytes) -> bytes:
@@ -267,8 +340,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(_load_for(uid))
         if path == "/api/cloud/leaderboard":
             uid, new = _uid_and_cookie(self)
+            qs = urllib.parse.parse_qs(self.path.split("?", 1)[1] if "?" in self.path else "")
+            want = (qs.get("tier") or [""])[0]
             extra = [("Set-Cookie", "%s=%s; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly" % (COOKIE, new))] if new else None
-            return self._json(_leaderboard(uid), extra=extra)
+            return self._json(_leaderboard(uid, want), extra=extra)
         if path.startswith("/api/"):
             return self._json({"ok": False, "reason": "not_found"}, 404)
         if path in ("/", ""):
