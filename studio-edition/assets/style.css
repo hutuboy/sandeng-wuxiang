@@ -710,8 +710,12 @@ html.cloud-online #btn-cloud,html.cloud-online #btn-cloud-game,html.cloud-online
 .cloud-actions{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .cloud-actions .btn{padding:8px 12px;font-size:12px}
 .cloud-out{min-height:34px;font-size:12px;line-height:1.9;color:var(--muted)}
-.cloud-out .cloud-ok{color:var(--jade)}
-.cloud-out .cloud-err{color:var(--crimson)}
+/* 状态行与榜单分家：#cloud-msg 只放一次性回执，避免"提交成绩后榜单被一句话顶掉" */
+.cloud-msg{font-size:12px;line-height:1.9;color:var(--muted)}
+.cloud-msg:not(:empty){margin:0 0 10px}
+.cloud-msg p{margin:0}
+.cloud-msg .cloud-ok,.cloud-out .cloud-ok{color:var(--jade)}
+.cloud-msg .cloud-err,.cloud-out .cloud-err{color:var(--crimson)}
 .cloud-note{margin:12px 0 0;font-size:11px;line-height:1.8;color:var(--dim);border-top:1px solid var(--line);padding-top:10px}
 .cloud-table{max-height:280px;overflow:auto}
 .cloud-table table{width:100%;border-collapse:collapse;font-size:12px}

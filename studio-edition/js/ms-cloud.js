@@ -21,8 +21,15 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
+  /* 两个输出区分工：#cloud-msg 放"备份/上传/失败"这类一次性回执，#cloud-out 只放榜单。
+     以前共用一个 div，所以一提交成绩，榜单就被一句回执顶掉了 —— 面板改成"打开即见榜"之后
+     这个冲突必须拆开，否则刷新榜单和回执会互相覆盖。 */
   function out(html) {
     var box = document.getElementById('cloud-out');
+    if (box) box.innerHTML = html;
+  }
+  function msg(html) {
+    var box = document.getElementById('cloud-msg');
     if (box) box.innerHTML = html;
   }
   function toast(msg) {
@@ -60,9 +67,9 @@
     return mePromise;
   }
   function fail(e) {
-    var msg = (e && e.message) ? e.message : String(e || '未知错误');
-    out('<p class="cloud-err">云操作失败：' + esc(msg) + '</p>');
-    toast('云操作失败：' + msg);
+    var text = (e && e.message) ? e.message : String(e || '未知错误');
+    msg('<p class="cloud-err">云操作失败：' + esc(text) + '</p>');
+    toast('云操作失败：' + text);
   }
   function snapshot() {
     var A = g.SANDENG_APP;
@@ -77,11 +84,9 @@
     var save = document.getElementById('cloud-do-save');
     var load = document.getElementById('cloud-do-load');
     var submit = document.getElementById('cloud-do-submit');
-    var board = document.getElementById('cloud-do-board');
     if (save) save.onclick = saveCloud;
     if (load) load.onclick = loadCloud;
     if (submit) submit.onclick = submitScore;
-    if (board) board.onclick = function () { showBoard(); };   /* 别直传 showBoard：会把 MouseEvent 当档位 */
   }
 
   function panel() {
@@ -94,29 +99,29 @@
         '<button type="button" class="btn" id="cloud-do-save">备份当前进度</button>' +
         '<button type="button" class="btn" id="cloud-do-load">取回云端备份</button>' +
         '<button type="button" class="btn" id="cloud-do-submit">同步三夜成绩</button>' +
-        '<button type="button" class="btn btn-ghost" id="cloud-do-board">查看排行榜</button>' +
-        '</div><div id="cloud-out" class="cloud-out"></div>' +
-        '<p class="cloud-note">每夜结算会自动备份云档；第三夜结算还会自动上传成绩。这里可手动覆盖备份或重传成绩。存档按浏览器身份隔离；排行榜按难度分四张榜，每人每档只留最高总分 —— 灯的余量随档位变，分数不跨档比，属于趣味榜。</p>');
+        '</div><div id="cloud-msg" class="cloud-msg"></div><div id="cloud-out" class="cloud-out"></div>' +
+        '<p class="cloud-note">每夜结算自动备份云档，第三夜结算自动上传成绩；这里可手动覆盖或重传。排行榜默认打开初级榜，点上方的档位可切换 —— 四档各一张榜，每人每档只留最高总分，分数不跨档比。</p>');
       bindActions();
-      out('<p>已就绪。云档每夜自动备份，成绩第三夜自动上传。</p>');
+      boardTier = boardTier || 'basic';     /* 首次打开就落初级榜；同一次会话里记住上次看的档 */
+      showBoard(boardTier);
     }).catch(fail);
   }
 
   function saveCloud() {
     var snap = snapshot();
-    if (!snap) { out('<p>还没有开局，先点灯再存档。</p>'); return; }
-    out('<p>正在上传存档…</p>');
+    if (!snap) { msg('<p>还没有开局，先点灯再存档。</p>'); return; }
+    msg('<p>正在上传存档…</p>');
     api('/save', { method: 'POST', body: { state: snap } }).then(function (j) {
-      out('<p class="cloud-ok">已存档第 ' + esc(snap.game.night) + ' 夜。<br />侠名：' + esc(j.name) +
+      msg('<p class="cloud-ok">已存档第 ' + esc(snap.game.night) + ' 夜。<br />侠名：' + esc(j.name) +
         '<br /><span>同一浏览器再点「取回云端备份」即可续上。</span></p>');
       toast('云档已备份');
     }).catch(fail);
   }
 
   function loadCloud() {
-    out('<p>正在取回存档…</p>');
+    msg('<p>正在取回存档…</p>');
     api('/load').then(function (j) {
-      if (!j.state) { out('<p>云端还没有你的备份，可先备份一次。</p>'); return; }
+      if (!j.state) { msg('<p>云端还没有你的备份，可先备份一次。</p>'); return; }
       try { localStorage.setItem(SAVE_KEY, JSON.stringify(j.state)); } catch (e) { /* 隐私模式忽略 */ }
       var b = document.getElementById('btn-continue');
       if (b) { b.disabled = false; b.click(); }
@@ -167,14 +172,15 @@
     var A = g.SANDENG_APP;
     var nights = settledNights(A && A.session);
     if (!nightsComplete(A && A.session)) {
-      out('<p>守满三夜才能上榜；当前只走了 ' + nights.length + ' 夜。</p>');
+      msg('<p>守满三夜才能上榜；当前只走了 ' + nights.length + ' 夜。</p>');
       return;
     }
-    out('<p>正在上传成绩…</p>');
+    msg('<p>正在上传成绩…</p>');
     submitPayload(payloadFor(A.session)).then(function (j) {
-      out('<p class="cloud-ok">已上榜：<b>' + esc(j.name) + '</b>，累计 ' + esc(j.total_score) +
+      msg('<p class="cloud-ok">已上榜：<b>' + esc(j.name) + '</b>，累计 ' + esc(j.total_score) +
         ' 分。若再次上传更低分，榜单会保留你的最高分。</p>');
       toast('成绩已上榜');
+      showBoard(j.difficulty || boardTier || 'basic');   /* 上传的是哪一档就翻到哪一档 */
     }).catch(fail);
   }
 
