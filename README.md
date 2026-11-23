@@ -15,7 +15,7 @@ license: mit
 
 **开源仓库**：https://github.com/hutuboy/sandeng-wuxiang
 
-> **版本口径（v1.8.4，2026-11-19）**：本地双击 `index.html` 始终是纯静态、零云请求、判定全端侧；魔搭创空间自 **v1.8.0 起由 Static 改为 Docker**（仅托管静态游戏 + 注入云开关，不搬判定/密钥进后端），提供免注册云档、排行榜、第三夜结算自动上传成绩、每夜结算自动备份。上方 `sdk: static` YAML 头与根目录静态版说明保留作历史与本地版用途；Docker 部署源见 [`studio-edition/`](studio-edition/README.md)。
+> **版本口径（v1.8.6，2026-11-23）**：本地双击 `index.html` 始终是纯静态、零云请求、判定全端侧；魔搭创空间自 **v1.8.0 起由 Static 改为 Docker**（仅托管静态游戏 + 注入云开关，不搬判定/密钥进后端），提供免注册云档、排行榜、第三夜结算自动上传成绩、每夜结算自动备份。上方 `sdk: static` YAML 头与根目录静态版说明保留作历史与本地版用途；Docker 部署源见 [`studio-edition/`](studio-edition/README.md)。
 
 ---
 
